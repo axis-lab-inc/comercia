@@ -25,7 +25,11 @@ case "$cmd" in
   login)
     mkdir -p "$CF_DIR"; chmod 700 "$CF_DIR"
     docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/cf -v "$CF_DIR:/cf" "$IMAGE" tunnel login
-    # cloudflared deja el certificado en ~/.cloudflared/cert.pem del contenedor (= $CF_DIR).
+    # Con HOME=/cf, cloudflared deja el certificado en /cf/.cloudflared/cert.pem: se sube a $CF_DIR.
+    if [[ -f "$CF_DIR/.cloudflared/cert.pem" ]]; then
+      mv "$CF_DIR/.cloudflared/cert.pem" "$CF_DIR/cert.pem"
+      rmdir "$CF_DIR/.cloudflared" 2>/dev/null || true
+    fi
     [[ -f "$CF_DIR/cert.pem" ]] || { echo "no se generó cert.pem" >&2; exit 4; }
     chmod 600 "$CF_DIR/cert.pem"; echo '{"step":"logged-in"}'
     ;;
