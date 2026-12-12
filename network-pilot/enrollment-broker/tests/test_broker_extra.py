@@ -315,3 +315,24 @@ def test_v2_archivo_invalido(tmp_path, content):
 def test_v2_archivo_legible_por_otros_se_rechaza(tmp_path):
     with pytest.raises(client.EnrollError):
         client.read_numbered_file(str(v2_file(tmp_path, mode=0o644)))
+
+
+def test_admin_http_apagado_y_cli_local(tmp_path, capsys):
+    settings = Settings(database_path=tmp_path / "b.sqlite3", master_key=b"k" * 32, admin_token=ADMIN,
+                        service_tokens={"node-b": {"auth_client_id": CID, "auth_client_secret": CSECRET, "policy": policy()}},
+                        admin_http=False)
+    api = TestClient(create_app(settings))
+    h = {"Authorization": f"Bearer {ADMIN}"}
+    assert api.post("/v1/enrollments", headers=h, json={"node_id": "comercia-node-b", "role": "comercia-worker",
+                                                        "service_token_ref": "node-b"}).status_code == 404
+    from app import admin
+    assert admin.main(["import", "--phrase-file", str(v2_file(tmp_path)), "--node-id", "comercia-node-b",
+                       "--role", "comercia-worker", "--service-token-ref", "node-b"], settings=settings) == 0
+    eid = json.loads(capsys.readouterr().out)["enrollment_id"]
+    assert api.get(f"/v1/enrollments/{eid}", headers=h).status_code == 404
+    assert api.post(f"/v1/enrollments/{eid}/revoke", headers=h).status_code == 404
+    assert api.post(f"/v1/enrollments/{eid}/challenge", json={"scheme": SCHEME_V2}).status_code == 200
+    assert admin.main(["status", "--enrollment-id", eid], settings=settings) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "CHALLENGED"
+    assert admin.main(["revoke", "--enrollment-id", eid], settings=settings) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "REVOKED"

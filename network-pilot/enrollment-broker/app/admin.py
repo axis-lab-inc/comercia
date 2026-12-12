@@ -32,13 +32,22 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
     imp.add_argument("--node-id", required=True)
     imp.add_argument("--role", required=True)
     imp.add_argument("--service-token-ref", required=True)
+    for name in ("status", "revoke"):
+        sub.add_parser(name).add_argument("--enrollment-id", required=True)
     args = ap.parse_args(argv)
     try:
         store = BrokerStore(settings or Settings.from_env())
-        request = CreateEnrollment(node_id=args.node_id, role=args.role, service_token_ref=args.service_token_ref)
-        phrase = client.normalize_phrase_v2(client.read_numbered_file(args.phrase_file))
-        out = store.create(request, imported_phrase=phrase)
-        del phrase
+        if args.cmd == "status":
+            out = store.status(args.enrollment_id)
+            out = {k: out[k] for k in ("enrollment_id", "state", "attempts", "node_id", "role", "expires_at")}
+        elif args.cmd == "revoke":
+            store.revoke(args.enrollment_id)
+            out = {"enrollment_id": args.enrollment_id, "state": "REVOKED"}
+        else:
+            request = CreateEnrollment(node_id=args.node_id, role=args.role, service_token_ref=args.service_token_ref)
+            phrase = client.normalize_phrase_v2(client.read_numbered_file(args.phrase_file))
+            out = store.create(request, imported_phrase=phrase)
+            del phrase
     except client.EnrollError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return exc.code

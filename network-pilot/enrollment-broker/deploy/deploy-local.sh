@@ -25,6 +25,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$DATA" && -n "$SAN" ]] || { echo "uso: deploy-local.sh --data DIR --san IP:x,DNS:y" >&2; exit 2; }
+# El túnel (deploy/tunnel.sh) llega al broker por la red Docker con este nombre.
+NETWORK="axis-enroll"
+SAN="$SAN,DNS:$NAME"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTEXT="$(cd "$HERE/../.." && pwd)"   # network-pilot/
@@ -37,8 +40,8 @@ if [[ ! -f "$DATA/tls/ca.key" ]]; then
     -subj "/CN=Axis Enrollment Pilot CA" -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" -out "$DATA/tls/ca.pem"
 fi
-if [[ ! -f "$DATA/tls/server.key" ]] || ! openssl x509 -in "$DATA/tls/server.pem" -noout -ext subjectAltName 2>/dev/null \
-     | tr -d ' ' | grep -q "$(echo "$SAN" | cut -d, -f1 | sed 's/^IP:/IPAddress:/')"; then
+# Se reemite el certificado si cambian los SAN pedidos.
+if [[ ! -f "$DATA/tls/server.key" || "$(cat "$DATA/tls/san.txt" 2>/dev/null)" != "$SAN" ]]; then
   openssl ecparam -name prime256v1 -genkey -noout -out "$DATA/tls/server.key"
   openssl req -new -key "$DATA/tls/server.key" -subj "/CN=axis-enrollment" -out "$DATA/tls/server.csr"
   printf 'subjectAltName=%s\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' "$SAN" \
@@ -46,6 +49,7 @@ if [[ ! -f "$DATA/tls/server.key" ]] || ! openssl x509 -in "$DATA/tls/server.pem
   openssl x509 -req -in "$DATA/tls/server.csr" -CA "$DATA/tls/ca.pem" -CAkey "$DATA/tls/ca.key" -CAcreateserial \
     -days 90 -sha256 -extfile "$DATA/tls/server.ext" -out "$DATA/tls/server.pem" 2>/dev/null
   rm -f "$DATA/tls/server.csr"
+  printf '%s' "$SAN" > "$DATA/tls/san.txt"
 fi
 chmod 600 "$DATA"/tls/*
 chmod 644 "$DATA/tls/ca.pem"
@@ -59,11 +63,14 @@ if [[ ! -f "$DATA/broker.env" ]]; then
   } > "$DATA/broker.env"
 fi
 [[ -f "$DATA/tokens.json" ]] || printf '{}\n' > "$DATA/tokens.json"
+# La administración es solo local (python -m app.admin): nunca por la red ni por el túnel.
+grep -q '^AXIS_BROKER_ADMIN_HTTP=' "$DATA/broker.env" || printf 'AXIS_BROKER_ADMIN_HTTP=0\n' >> "$DATA/broker.env"
 chmod 600 "$DATA/broker.env" "$DATA/tokens.json"
 
 docker build -q -f "$CONTEXT/enrollment-broker/Dockerfile" -t "$NAME:local" "$CONTEXT" >/dev/null
+docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" --restart unless-stopped --user "$(id -u):$(id -g)" \
+docker run -d --name "$NAME" --network "$NETWORK" --restart unless-stopped --user "$(id -u):$(id -g)" \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   --env-file "$DATA/broker.env" -v "$DATA:/srv/axis" -p "$BIND:$PORT:8443" "$NAME:local" >/dev/null
 

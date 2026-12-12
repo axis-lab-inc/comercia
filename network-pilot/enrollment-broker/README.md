@@ -81,6 +81,21 @@ docker exec axis-enrollment-broker python -m app.admin import --phrase-file /srv
 
 **El nodo fija la CA del broker:** `install.sh --broker-ca ca.pem`, `install.ps1 -BrokerCa ca.pem`, o `AXIS_BROKER_CA` en `enrollment.env`. Con CA fijada, el cliente solo confía en esa CA.
 
+## Publicación para nodos fuera de la red: túnel con nombre (0028)
+
+Un nodo que está en otra red y todavía no tiene VPN no alcanza el broker por la LAN o el WiFi. Para ese caso, el broker se publica con un **túnel con nombre de Cloudflare** en la cuenta de `Axis- Lab`. `cloudflared` corre en Docker, versión `2026.12.0` fijada por digest.
+
+```bash
+deploy/tunnel.sh login                                            # una vez, interactivo: abre la URL en el navegador
+deploy/tunnel.sh up --data ~/axis-enrollment --hostname enroll.<dominio>
+deploy/tunnel.sh down                                             # al terminar la ventana de enrolamiento
+```
+
+- **Rutas que pasan:** solo `/health/ready` y `/v1/enrollments/enr-<24 hex>/(challenge|redeem)`. Todo lo demás responde `404` desde Cloudflare; se comprobó con `cloudflared tunnel ingress rule`.
+- **Administración:** con `AXIS_BROKER_ADMIN_HTTP=0`, el broker tampoco expone la administración por la red. Se hace solo en local, con `docker exec axis-enrollment-broker python -m app.admin import|status|revoke`.
+- **Origen:** el túnel llega al broker por la red Docker `axis-enroll` y verifica su certificado con la CA privada (`caPool`, `originServerName`).
+- **Nodo:** usa el certificado público de Cloudflare, así que por el túnel **no** necesita `--broker-ca`.
+
 ## Configuración
 
 ```bash

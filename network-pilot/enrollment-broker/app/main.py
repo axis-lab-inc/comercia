@@ -96,6 +96,10 @@ class Settings:
     master_key: bytes
     admin_token: str
     service_tokens: dict[str, dict[str, str]]
+    # Con False, las rutas de administración no existen por HTTP (404): el admin
+    # se hace en local con `python -m app.admin`. Obligatorio si el broker se
+    # publica por un túnel (AXIS_BROKER_ADMIN_HTTP=0).
+    admin_http: bool = True
     enrollment_ttl_seconds: int = 600
     challenge_ttl_seconds: int = 60
 
@@ -109,7 +113,8 @@ class Settings:
             raise RuntimeError("faltan secretos obligatorios del broker") from exc
         if len(key) != 32 or len(admin) < 32:
             raise RuntimeError("master key o admin token inválido")
-        return cls(Path(os.getenv("AXIS_BROKER_DB", "axis-enrollment.sqlite3")), key, admin, tokens)
+        admin_http = os.getenv("AXIS_BROKER_ADMIN_HTTP", "1") not in ("0", "false", "no")
+        return cls(Path(os.getenv("AXIS_BROKER_DB", "axis-enrollment.sqlite3")), key, admin, tokens, admin_http)
 
 
 def _load_tokens() -> dict:
@@ -354,6 +359,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.store = store
 
     def require_admin(authorization: str | None = Header(default=None)) -> None:
+        if not settings.admin_http:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
         prefix = "Bearer "
         supplied = authorization[len(prefix):] if authorization and authorization.startswith(prefix) else ""
         if not hmac.compare_digest(supplied, settings.admin_token):
