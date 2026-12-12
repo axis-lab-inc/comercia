@@ -380,3 +380,43 @@ def test_conexiones_sqlite_se_cierran(tmp_path):
         pass
     with pytest.raises(Exception):
         conn.execute("SELECT 1")
+
+
+def test_cliente_manda_la_llave_de_access_sin_imprimirla(tmp_path, monkeypatch, capsys):
+    f = tmp_path / "access.env"
+    f.write_text("CF_ACCESS_CLIENT_ID=gate-id.access\nCF_ACCESS_CLIENT_SECRET=gate-secret-0123456789\n")
+    f.chmod(0o644)
+    with pytest.raises(client.EnrollError):
+        client.read_access_file(str(f))
+    f.chmod(0o600)
+    seen = []
+
+    class Resp:
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n):
+            return self.body
+
+    class Opener:
+        def open(self, request, timeout):
+            seen.append(dict(request.header_items()))
+            raise client.urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, None)
+
+    monkeypatch.setattr(client.urllib.request, "build_opener", lambda *a, **k: Opener())
+    v2 = v2_file(tmp_path)
+    rc = client.main(["enroll", "--mdm-path", str(tmp_path / "m.xml"), "--team", "lingering-moon-097c",
+                      "--enrollment-id", "enr-0123456789abcdef01234567", "--broker-url", "https://broker.test",
+                      "--phrase-file", str(v2), "--access-file", str(f)])
+    out = capsys.readouterr()
+    assert rc == client.EXIT_BROKER
+    headers = {k.lower(): v for k, v in seen[0].items()}
+    assert headers["cf-access-client-id"] == "gate-id.access"
+    assert headers["cf-access-client-secret"] == "gate-secret-0123456789"
+    assert "gate-secret" not in out.out + out.err

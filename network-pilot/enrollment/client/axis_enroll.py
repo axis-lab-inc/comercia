@@ -204,13 +204,34 @@ def check_broker_url(url: str) -> str:
 
 
 _CA_FILE: str | None = None  # CA privada del broker (fijada con --ca-file)
+# Cabeceras del service token de Cloudflare Access que protege la URL del broker
+# (llave de la puerta, distinta de los tokens de Device enrollment de WARP).
+_ACCESS_HEADERS: dict[str, str] = {}
+
+
+def read_access_file(path: str) -> dict[str, str]:
+    """Lee CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET de un archivo protegido. No imprime nada."""
+    if os.name == "posix" and os.stat(path).st_mode & 0o077:
+        raise EnrollError("el archivo de Access debe ser 0600 (solo su dueño)", EXIT_USAGE)
+    values = {}
+    with open(path, encoding="utf-8-sig") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip().strip('"\'')
+    client_id, secret = values.get("CF_ACCESS_CLIENT_ID"), values.get("CF_ACCESS_CLIENT_SECRET")
+    if not client_id or not secret:
+        raise EnrollError("el archivo de Access necesita CF_ACCESS_CLIENT_ID y CF_ACCESS_CLIENT_SECRET", EXIT_USAGE)
+    return {"CF-Access-Client-Id": client_id, "CF-Access-Client-Secret": secret}
 
 
 def _post(url: str, body: dict, timeout: float) -> dict:
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(
         url, data=data, method="POST",
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={"Content-Type": "application/json", "Accept": "application/json", **_ACCESS_HEADERS},
     )
     context = ssl.create_default_context(cafile=_CA_FILE) if _CA_FILE else ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -311,7 +332,9 @@ def cmd_enroll(args: argparse.Namespace) -> int:
     if not ENROLLMENT_ID_RE.match(args.enrollment_id):
         raise EnrollError("enrollment_id inválido", EXIT_USAGE)
     broker = check_broker_url(args.broker_url)
-    global _CA_FILE
+    global _CA_FILE, _ACCESS_HEADERS
+    if args.access_file:
+        _ACCESS_HEADERS = read_access_file(args.access_file)
     if args.ca_file:
         if not os.path.isfile(args.ca_file):
             raise EnrollError("no existe el archivo de la CA del broker", EXIT_USAGE)
@@ -346,6 +369,8 @@ def main(argv: list[str] | None = None) -> int:
     enroll.add_argument("--phrase-file", default=None)
     # CA privada que firmó el certificado del broker (solo se confía en ella además del sistema).
     enroll.add_argument("--ca-file", default=None)
+    # Ruta (no valores) del archivo 0600 con la llave de Cloudflare Access de la URL del broker.
+    enroll.add_argument("--access-file", default=None)
     enroll.set_defaults(func=cmd_enroll)
     strip = sub.add_parser("strip-credentials", parents=[common])
     strip.set_defaults(func=cmd_strip)

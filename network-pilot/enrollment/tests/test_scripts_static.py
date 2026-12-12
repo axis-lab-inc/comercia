@@ -60,7 +60,7 @@ def test_env_example_solo_claves_admitidas():
     keys = {l.split("=", 1)[0] for l in text(ROOT / "enrollment.env.example").splitlines()
             if l and not l.startswith("#")}
     assert keys == {"AXIS_ENROLLMENT_ID", "AXIS_BROKER_URL", "AXIS_TEAM", "AXIS_NODE_ALIAS",
-                    "AXIS_NODE_ROLE", "AXIS_AUTO_CONNECT", "AXIS_HEALTH_PORT", "AXIS_BROKER_CA"}
+                    "AXIS_NODE_ROLE", "AXIS_AUTO_CONNECT", "AXIS_HEALTH_PORT", "AXIS_BROKER_CA", "AXIS_ACCESS_FILE"}
 
 
 def test_requirements_con_hashes():

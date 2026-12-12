@@ -124,7 +124,18 @@ Los valores pueden tener mayúsculas, dígitos y símbolos. Se normalizan con NF
 
 3. **Fija la CA del broker.** El broker del piloto usa una CA privada: pasa su `ca.pem` con `--broker-ca`, `-BrokerCa` o `AXIS_BROKER_CA`. La huella SHA-256 se publica en el PR #17; compárala antes de usar el archivo.
 
-4. **Al consumirse la solicitud, el script borra el archivo.** Con `shred` en Linux; en Windows con `Remove-Item`. Para conservarlo, usa `--keep-phrase-file` o `-KeepPhraseFile`.
+4. **Llave de Cloudflare Access.** La URL pública del broker (`enroll.axis-lab.dev`) está protegida por una aplicación Access con política *Service Auth*. Para llegar al broker, el instalador manda las cabeceras de ese service token, que es la llave de la puerta. Ese token es **distinto** de los service tokens de *Device enrollment* de WARP que entrega el broker.
+
+   Recibes la llave por un canal privado y la guardas en un archivo protegido:
+
+   ```text
+   CF_ACCESS_CLIENT_ID=<…>.access
+   CF_ACCESS_CLIENT_SECRET=<…>
+   ```
+
+   Protégelo con `chmod 600` en Linux, o en Windows con `icacls <archivo> /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"`. Pásalo con `--access-file`, `-AccessFile` o `AXIS_ACCESS_FILE`. Los valores nunca van en argumentos, logs ni en el PR.
+
+5. **Al consumirse la solicitud, el script borra el archivo.** Con `shred` en Linux; en Windows con `Remove-Item`. Para conservarlo, usa `--keep-phrase-file` o `-KeepPhraseFile`.
 
 Si otro nodo usa los mismos valores, por ejemplo una copia en el `.env` de droidark, el admin tiene que crearle **su propia** solicitud, con otro `enrollment_id` y otro `token_ref`. Cada solicitud se consume una sola vez.
 

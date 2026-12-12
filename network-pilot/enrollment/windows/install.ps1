@@ -33,6 +33,8 @@ param(
   [string]$PhraseFile,
   # CA privada que firmó el certificado del broker (PEM).
   [string]$BrokerCa,
+  # Llave de Cloudflare Access de la URL del broker (archivo con ACL de administrador).
+  [string]$AccessFile,
   [switch]$KeepPhraseFile,
   [switch]$SkipInstall
 )
@@ -70,6 +72,7 @@ function Read-EnvFile([string]$Path) {
       'AXIS_AUTO_CONNECT'  { $script:AutoConnect = [int]$value }
       'AXIS_HEALTH_PORT'   { $script:HealthPort = [int]$value }
       'AXIS_BROKER_CA'     { if (-not $script:BrokerCa) { $script:BrokerCa = $value } }
+      'AXIS_ACCESS_FILE'   { if (-not $script:AccessFile) { $script:AccessFile = $value } }
       default { Exit-Enroll 2 "clave no admitida en ${Path}: $key (el archivo no lleva secretos)" }
     }
   }
@@ -183,6 +186,10 @@ try {
   $phraseArgs = @()
   if ($PhraseFile) { $phraseArgs = @('--phrase-file', $PhraseFile) }
   if ($BrokerCa) { $phraseArgs += @('--ca-file', $BrokerCa) }
+  if ($AccessFile) {
+    if (-not (Test-PhraseFileAcl $AccessFile)) { Exit-Enroll 2 'el archivo de Access es legible por Everyone/Users: aplica icacls (ver README)' }
+    $phraseArgs += @('--access-file', $AccessFile)
+  }
   & $VenvPy -I $ClientPy enroll --mdm-path $MdmPath --team $Team --auto-connect "$AutoConnect" `
       --enrollment-id $EnrollmentId --broker-url $BrokerUrl --tmp-dir $StageDir @phraseArgs | Out-Null
   $code = $LASTEXITCODE
