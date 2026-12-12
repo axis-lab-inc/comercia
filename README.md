@@ -1,6 +1,6 @@
 # ComercIA
 
-ComercIA es una red B2B de abasto que conecta **compradores, productores y transportistas** mediante reglas transparentes de negociación, optimización logística y trazabilidad. Su objetivo es encontrar operaciones factibles donde el productor mejore su ingreso, el comprador obtenga un precio competitivo, el transportista aproveche mejor su capacidad y la plataforma cobre una comisión explícita por coordinar la operación.
+ComercIA es una red de abasto que conecta **compradores, productores y transportistas** mediante reglas transparentes de negociación, optimización logística y trazabilidad. Su objetivo es encontrar operaciones factibles donde el productor mejore su ingreso, el comprador obtenga un precio competitivo, el transportista aproveche mejor su capacidad y la plataforma cobre una comisión explícita por coordinar la operación.
 
 ## Qué problema aborda
 
@@ -28,15 +28,9 @@ No se declara un algoritmo, mecanismo de mercado o lenguaje ganador sin pruebas 
 
 ## Mercado B2B y máquina de estados
 
-La negociación se modelará inicialmente como una **puja combinatoria restringida**, no como trading financiero. El comprador publica su disposición máxima a pagar, el productor conserva un precio piso y los transportistas cotizan rutas y capacidad. El motor de clearing elige una combinación compatible con calidad, volumen, ubicación, tiempo y costos.
+Los compradores de volumen (cafeterías, tostadores, comercios) negocian mediante una **puja combinatoria restringida**, no trading financiero: el comprador declara su precio máximo, el productor su precio piso y el transportista su cotización, y el motor de clearing elige una combinación factible. El consumidor final no puja: compra a un precio publicado calculado con las mismas reglas.
 
-Una operación debe recorrer estados auditables, por ejemplo:
-
-`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRÁNSITO → ENTREGADA → LIQUIDADA`
-
-También existirán salidas controladas como `EXPIRADA`, `CANCELADA` y `EN_DISPUTA`. Cada transición tendrá evento, responsable, fecha UTC, versión de reglas e identificador idempotente.
-
-El diseño de esta máquina se sigue en el [issue #10](https://github.com/droidark/comercia/issues/10).
+Cada operación recorre estados auditables, de `BORRADOR` a `LIQUIDADA`, con salidas a `EXPIRADA`, `CANCELADA` y `EN_DISPUTA`. La formulación está en el [whitepaper](docs/whitepaper.md#mercado-b2b-y-máquina-de-estados) y el diseño detallado se sigue en el [issue #10](https://github.com/droidark/comercia/issues/10).
 
 ## Componentes
 

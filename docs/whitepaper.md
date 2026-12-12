@@ -94,7 +94,7 @@ La forma de que ganen todas las partes es **repartir el ahorro que la red genera
 
 **Paso 1: medir el excedente.** Para cada pedido o lote se compara el costo total por la cadena actual contra el costo por ComercIA:
 
-```latex
+```math
 S = C_{\text{base}} - C_{\text{ComercIA}}
 ```
 
@@ -112,7 +112,7 @@ El valor de Shapley se usa mucho en la literatura de cooperación horizontal ent
 
 **Paso 3: lo dinámico.** Lo que cambia con el tiempo no es la regla sino sus entradas: temporada, distancia, ocupación del camión, urgencia, escasez. Tres salvaguardas para que lo dinámico no destruya confianza:
 
-- **Precio piso para el productor:** nunca recibe menos de lo que le pagaría el intermediario local ese día.
+- **Precio piso para el productor:** nunca recibe menos de lo que le pagaría el intermediario local ese día. Para que una ruta opere por ComercIA debe recibir al menos 1.5 veces esa cantidad (condición de entrada, ver «Comisión de ComercIA»).
 - **Explicación en cada pago:** "ganaste X porque tu lote completó una ruta que ya iba a la ciudad".
 - **Reglas versionadas y públicas:** si cambia la fórmula, todos lo saben antes.
 
@@ -120,25 +120,39 @@ Mi recomendación: el piloto arranca con porcentajes fijos y precio piso, y calc
 
 ## Mercado B2B y máquina de estados
 
-La formación de una operación se modelará como una **puja combinatoria restringida**, no como trading financiero ni especulación. Cada comprador puede publicar una oferta máxima (b_j), cada productor un precio piso (a_i), cada transportista una cotización logística (q_k), y ComercIA una comisión versionada (c). Una combinación elemental es económicamente viable cuando:
+La formación de una operación se modelará como una **puja combinatoria restringida**, no como trading financiero ni especulación. La puja aplica a compradores con pedidos de volumen (cafeterías, tostadores, comercios). El consumidor final no puja: compra paquetes chicos a un precio publicado, que el sistema calcula con las mismas restricciones.
 
-```latex
-b_j \ge a_i + q_k + c
+En una combinación elemental participan un comprador j, un productor i, un transportista k y, si el pedido requiere transformación, un beneficio o tostador l:
+
+- b_j: oferta máxima del comprador.
+- a_i: precio piso del productor. Por la condición de entrada de «Comisión de ComercIA», a_i ≥ 1.5 · p_i^int, donde p_i^int es lo que le pagaría el intermediario local por la misma cantidad. Si el productor declara un piso mayor, se usa el suyo.
+- q_k: cotización del transportista, que es también su remuneración mínima.
+- t_l: costo de transformación (tostado, molido, empaque); vale 0 si el pedido no lo requiere.
+- τ_j: tasa de comisión de ComercIA (hipótesis de 10% a 15%), más baja para cafeterías que para consumidor final. La comisión es τ_j · b_j y se retiene al repartir el pago.
+
+La combinación es económicamente viable cuando lo que queda después de la comisión cubre los pisos de todos:
+
+```math
+(1-\tau_j)\, b_j \ge a_i + t_l + q_k
 ```
 
-además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. Su excedente preliminar puede expresarse como:
+además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. Su excedente es:
 
-```latex
-S_{ijk}=b_j-(a_i+q_k+c).
+```math
+S_{ijkl} = (1-\tau_j)\, b_j - (a_i + t_l + q_k)
 ```
 
-El clearing no debe maximizar precio o comisión de forma aislada. Debe seleccionar el conjunto de combinaciones factibles que optimice el excedente total bajo las protecciones declaradas: precio piso del productor, precio máximo del comprador, remuneración mínima del transportista, capacidad, servicio y reglas de concentración. La función objetivo y sus pesos serán versionados y evaluados mediante simulaciones reproducibles antes de operar.
+La parte de ComercIA ya está en la comisión, así que S se reparte entre productor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
+
+La combinación elemental es una simplificación: con consolidación de cargas (paso 6 del flujo), una ruta lleva lotes de varios productores a varios compradores, y el clearing elige conjuntos de combinaciones que comparten capacidad. Esa generalización se diseña en el issue #10.
+
+El clearing no debe maximizar precio o comisión de forma aislada. Debe seleccionar el conjunto de combinaciones factibles que optimice el excedente total bajo las protecciones declaradas: precio piso del productor, precio máximo del comprador, cotización mínima del transportista, capacidad, servicio y reglas de concentración. La función objetivo y sus pesos serán versionados y evaluados mediante simulaciones reproducibles antes de operar.
 
 La primera versión debe admitir pujas selladas por ronda, vencimiento explícito, reglas de desempate deterministas y explicación de la asignación. Una subasta continua puede estudiarse después, cuando existan liquidez y datos reales suficientes.
 
 La operación tendrá una máquina de estados auditable:
 
-`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRÁNSITO → ENTREGADA → LIQUIDADA`
+`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRANSITO → ENTREGADA → LIQUIDADA`
 
 También podrá terminar en `EXPIRADA`, `CANCELADA` o `EN_DISPUTA`. Cada transición conservará actor, comando o evento, fecha UTC, versión de reglas, correlación e identificador idempotente. Una transición inválida no cambia el estado; la recuperación crea un nuevo evento y no reescribe el historial.
 
@@ -325,3 +339,6 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [ ] Contactar a 3 a 5 cafeterías de especialidad como primeros compradores.
 - [ ] ¿El whitepaper es para inversionistas, para una convocatoria pública o académica, o para validar la idea?
 - [ ] Validar con un contador las retenciones de ISR e IVA para café y transporte.
+- [x] Negociación: puja combinatoria restringida para compradores de volumen; el consumidor final compra a precio publicado (hipótesis, entradas 0016 y 0017).
+- [ ] ¿Qué mecanismo de clearing inicial (pujas selladas por ronda, regla de pago, desempates)? Se decide con simulaciones, issue #10.
+- [ ] ¿Qué porcentajes fijos reparten el excedente S entre productor, comprador y transportista en el piloto?

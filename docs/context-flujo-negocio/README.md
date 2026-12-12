@@ -22,16 +22,16 @@ Los actores económicos principales son comprador, productor, transportista y Co
 
 La negociación no se trata como trading financiero. Es un mercado restringido donde:
 
-- el comprador declara demanda y precio máximo;
-- el productor declara oferta y precio piso;
+- el comprador de volumen declara demanda y precio máximo (el consumidor final compra a precio publicado, sin puja);
+- el productor declara oferta y precio piso, que no baja de 1.5 veces lo que le pagaría el intermediario;
 - el transportista declara capacidad, ruta y cotización;
-- ComercIA valida restricciones, ejecuta el clearing y aplica una comisión versionada.
+- ComercIA valida restricciones, ejecuta el clearing y retiene una comisión versionada, como porcentaje del precio de venta.
 
 Una combinación solo puede aceptarse si satisface calidad, volumen, ubicación, ventanas de tiempo, capacidad logística y los límites económicos de todos los actores. El mecanismo de clearing debe ser reproducible, explicar por qué eligió una combinación y aplicar desempates deterministas.
 
 Estados iniciales propuestos:
 
-`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRÁNSITO → ENTREGADA → LIQUIDADA`
+`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRANSITO → ENTREGADA → LIQUIDADA`
 
 Estados alternos: `EXPIRADA`, `CANCELADA` y `EN_DISPUTA`. Cada transición registrará evento, actor, fecha UTC, versión de reglas e ID idempotente. El diseño detallado está en el [issue #10](https://github.com/droidark/comercia/issues/10).
 
@@ -44,7 +44,7 @@ Pasos tomados del whitepaper; ninguno está diseñado todavía.
 | 1 | Alta de productor | Productor, cooperativa, ComercIA | Registro, datos de cobro y ayuda para obtener el RFC | Por conceptualizar | |
 | 2 | Publicación de oferta | Productor o tostador | Lote con cantidad, precio y clasificación mínima (taza, humedad, tipo) | Por conceptualizar | |
 | 3 | Pedido | Comprador | Consumidor final (paquetes chicos) o cafetería (carga consolidada) | Por conceptualizar | |
-| 4 | Puja y clearing | Comprador, productor, transportista, ComercIA (motor) | Combinar precio máximo, precio piso, cotización logística y restricciones; reservar la combinación factible elegida | En diseño | [#10](https://github.com/droidark/comercia/issues/10) |
+| 4 | Puja y clearing | Comprador, productor, transportista, ComercIA (motor) | Combinar precio máximo, precio piso, cotización logística y restricciones; reservar la combinación factible elegida. Condición: el productor recibe al menos 1.5 veces lo que le pagaría el intermediario y la comisión es un porcentaje del precio de venta | En diseño | [#10](https://github.com/droidark/comercia/issues/10) |
 | 5 | Transformación | Beneficio o tostador | Tostado, molido y empaque cuando el pedido lo requiere | Por conceptualizar | |
 | 6 | Consolidación y ruteo | ComercIA (motor), transportista | Agrupar cargas y planear rutas locales e interestatales | Por conceptualizar | |
 | 7 | Entrega | Transportista, comprador | Entrega y confirmación de recepción | Por conceptualizar | |
