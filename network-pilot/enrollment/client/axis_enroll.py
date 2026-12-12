@@ -61,6 +61,8 @@ TEAM_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 ARGON2_MIN = {"time_cost": 3, "memory_kib": 64 * 1024, "parallelism": 1}
 ARGON2_MAX = {"time_cost": 10, "memory_kib": 1024 * 1024, "parallelism": 8}
 
+USER_AGENT = "axis-enroll/1.0 (+https://github.com/droidark/comercia)"
+
 EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_BROKER = 3
@@ -231,7 +233,9 @@ def _post(url: str, body: dict, timeout: float) -> dict:
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(
         url, data=data, method="POST",
-        headers={"Content-Type": "application/json", "Accept": "application/json", **_ACCESS_HEADERS},
+        # User-Agent propio: Cloudflare bloquea el de urllib por defecto (error 1010).
+        headers={"Content-Type": "application/json", "Accept": "application/json",
+                 "User-Agent": USER_AGENT, **_ACCESS_HEADERS},
     )
     context = ssl.create_default_context(cafile=_CA_FILE) if _CA_FILE else ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2

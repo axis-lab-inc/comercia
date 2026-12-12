@@ -38,3 +38,15 @@ El usuario creó con el asistente de Cloudflare la aplicación Access `enroll` p
 ## Prompt de continuación
 
 Con `~/axis-enrollment/access-gate.env` presente, prueba `/health/ready` por `enroll.axis-lab.dev` con esas cabeceras, sin imprimirlas. Después sigue con el `READY` de droidark en el #17.
+
+## Verificación por la URL pública (añadido el mismo día, antes de fusionar)
+
+- `access-gate.env` (`0600`) quedó en `~/axis-enrollment`, movido desde el escritorio. Su forma se revisó sin mostrar los valores.
+- Con la llave de Access, `https://enroll.axis-lab.dev/health/ready` responde 200. Sin la llave responde el 403 de Access.
+- Cloudflare bloquea el User-Agent por defecto de urllib (`error code: 1010`). Por eso el cliente ahora manda `User-Agent: axis-enroll/1.0 (+https://github.com/droidark/comercia)`.
+- Prueba de punta a punta **por internet**, con valores v2 sintéticos y la llave de Access:
+  - el broker aceptó la prueba (`attempts=0`);
+  - respondió `503 BLOCKED` porque faltan las credenciales de `node-b`;
+  - la solicitud quedó `CHALLENGED` y no se consumió; después se revocó.
+- La misma prueba sin la llave de Access da 403.
+- Broker: 42/42. Cliente: 30/30.

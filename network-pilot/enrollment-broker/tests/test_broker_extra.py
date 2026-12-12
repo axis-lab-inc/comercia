@@ -419,4 +419,5 @@ def test_cliente_manda_la_llave_de_access_sin_imprimirla(tmp_path, monkeypatch, 
     headers = {k.lower(): v for k, v in seen[0].items()}
     assert headers["cf-access-client-id"] == "gate-id.access"
     assert headers["cf-access-client-secret"] == "gate-secret-0123456789"
+    assert headers["user-agent"].startswith("axis-enroll/")
     assert "gate-secret" not in out.out + out.err
