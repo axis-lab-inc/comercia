@@ -23,7 +23,7 @@ from app.main import SCHEME, SCHEME_V2, CreateEnrollment, Settings, create_app  
 
 ADMIN = "a" * 32
 CID, CSECRET = "cid-simulado.access", "csecret-simulado-0123456789abcdef"
-V2_VALUES = ["Alfa#1x", "B3ta-Zeta!", "GAMMA_42", "d€lta.Q", "EPS!", "Zeta%9w"]
+V2_VALUES = ["Alfa#1x", "B3ta-Zeta!", "GAMMA_42", "d€lta.Q", "EPSx!9", "Zeta%9w"]
 
 
 def policy(ref="node-b"):
@@ -336,3 +336,47 @@ def test_admin_http_apagado_y_cli_local(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["state"] == "CHALLENGED"
     assert admin.main(["revoke", "--enrollment-id", eid], settings=settings) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "REVOKED"
+
+
+
+@pytest.mark.parametrize("final", ["consume", "revoke", "max-attempts"])
+def test_challenge_no_reescribe_estados_finales(tmp_path, monkeypatch, final):
+    clock = FrozenClock(monkeypatch)
+    api, store, _ = make(tmp_path)
+    item = create(api)
+    eid = item["enrollment_id"]
+    phrase = " ".join(item["bootstrap_words"])
+    if final == "consume":
+        cid, p = proof(api, eid, phrase)
+        assert redeem(api, eid, cid, p).status_code == 200
+        expected = "CONSUMED"
+    elif final == "revoke":
+        assert api.post(f"/v1/enrollments/{eid}/revoke", headers={"Authorization": f"Bearer {ADMIN}"}).status_code == 204
+        expected = "REVOKED"
+    else:
+        for _ in range(3):
+            cid, _p = proof(api, eid, phrase)
+            redeem(api, eid, cid, "0" * 64)
+        expected = "REVOKED"
+    clock.advance(601)
+    assert api.post(f"/v1/enrollments/{eid}/challenge", json={"scheme": SCHEME}).status_code == 409
+    assert state(api, eid) == expected
+
+
+@pytest.mark.parametrize("values,why", [
+    (["a"] * 6, "repetidos y cortos"),
+    (["abcdef", "bcdefg", "cdefgh", "defghi", "efghij", "fghijk"], "un solo tipo de caracteres"),
+    (["Ab1", "Cd2", "Ef3", "Gh4", "Ij5", "Kl6"], "cortos"),
+    (["Alfa#1x", "Alfa#1x", "GAMMA_42", "d€lta.Q", "EPSx!9", "Zeta%9w"], "valor repetido"),
+])
+def test_v2_minimos_de_fuerza(values, why):
+    with pytest.raises(client.EnrollError):
+        client.normalize_phrase_v2(values)
+
+
+def test_conexiones_sqlite_se_cierran(tmp_path):
+    api, store, _ = make(tmp_path)
+    with store._connect() as conn:
+        pass
+    with pytest.raises(Exception):
+        conn.execute("SELECT 1")

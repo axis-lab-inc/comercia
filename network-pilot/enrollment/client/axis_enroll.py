@@ -27,6 +27,7 @@ import getpass
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import ssl
@@ -45,6 +46,11 @@ WORD_RE = re.compile(r"^[a-z]+$")
 # v2: seis valores elegidos por el usuario (mayúsculas, dígitos y símbolos),
 # sin espacios ni caracteres de control, 1..64 caracteres cada uno.
 TOKEN_V2_RE = re.compile(r"^[^\s\x00-\x1f\x7f]{1,64}$")
+# Mínimos de v2 (observación de droidark en #17): v2 se aparta del CSPRNG de v1,
+# así que se exige fuerza estimada comparable a v1 (72 bits) y valores no triviales.
+V2_MIN_LEN = 6
+V2_MIN_CLASSES = 2
+V2_MIN_BITS = 72
 ENROLLMENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{7,63}$")
 ALIAS_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,62}$")
 TEAM_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -87,7 +93,27 @@ def normalize_phrase_v2(values: list[str]) -> str:
         raise EnrollError("se esperan exactamente seis valores", EXIT_USAGE)
     if not all(TOKEN_V2_RE.match(t) for t in tokens):
         raise EnrollError("cada valor: 1..64 caracteres, sin espacios ni control", EXIT_USAGE)
+    if len(set(tokens)) != 6:
+        raise EnrollError("los seis valores deben ser distintos", EXIT_USAGE)
+    if any(len(t) < V2_MIN_LEN or _classes(t) < V2_MIN_CLASSES for t in tokens):
+        raise EnrollError(f"cada valor: al menos {V2_MIN_LEN} caracteres y {V2_MIN_CLASSES} tipos "
+                          "(minúsculas, mayúsculas, dígitos, símbolos)", EXIT_USAGE)
+    if sum(_estimated_bits(t) for t in tokens) < V2_MIN_BITS:
+        raise EnrollError(f"fuerza estimada menor a {V2_MIN_BITS} bits", EXIT_USAGE)
     return " ".join(tokens)
+
+
+def _classes(value: str) -> int:
+    return sum((any(c.islower() for c in value), any(c.isupper() for c in value),
+                any(c.isdigit() for c in value), any(not c.isalnum() for c in value)))
+
+
+def _estimated_bits(value: str) -> float:
+    """Cota superior simple (longitud × log2 del alfabeto usado). No mide patrones humanos."""
+    pool = sum(size for present, size in (
+        (any(c.islower() for c in value), 26), (any(c.isupper() for c in value), 26),
+        (any(c.isdigit() for c in value), 10), (any(not c.isalnum() for c in value), 33)) if present)
+    return len(value) * math.log2(pool) if pool else 0.0
 
 
 def read_numbered_file(path: str) -> list[str]:

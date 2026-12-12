@@ -211,8 +211,8 @@ El broker guarda el material derivado por Argon2id, no la frase.
 ```bash
 cd network-pilot/enrollment
 python -m venv .venv && . .venv/bin/activate
-pip install --require-hashes -r client/requirements.txt && pip install pytest
-pytest tests
+pip install --require-hashes -r client/requirements.txt && pip install pytest==9.0.1
+python -m pytest tests
 ```
 
 Los validadores estáticos comprueban estas reglas:

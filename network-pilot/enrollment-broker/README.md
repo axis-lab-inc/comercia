@@ -124,8 +124,9 @@ store; nunca se agregan al repositorio ni a comentarios del PR.
 ```bash
 python -m venv .venv
 . .venv/bin/activate
-pip install -e '.[test]'
-pytest -q
+pip install --require-hashes -r requirements.txt -r requirements-test.txt
+python -m pytest -q tests   # «python -m»: el paquete app no se instala con requirements.txt
+# o bien: pip install -e '.[test]' && pytest -q
 ```
 
 Las pruebas cubren autorización administrativa, ausencia de la frase en la

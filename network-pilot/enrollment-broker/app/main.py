@@ -16,6 +16,7 @@ import secrets
 import sqlite3
 import stat
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -175,16 +176,22 @@ class BrokerStore:
         self._schema_lock = threading.Lock()
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
+        """Conexión por operación: commit/rollback al salir y siempre se cierra."""
         conn = sqlite3.connect(self.settings.database_path, timeout=10, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA foreign_keys=ON")
-        return conn
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA foreign_keys=ON")
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         self.settings.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._schema_lock, self._connect() as conn:
+        with self._schema_lock, self._connect() as conn:  # noqa: SIM117
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS enrollments (
@@ -270,13 +277,15 @@ class BrokerStore:
             row = conn.execute("SELECT * FROM enrollments WHERE enrollment_id=?", (enrollment_id,)).fetchone()
             if row is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "solicitud no encontrada")
-            if self._expired(row["expires_at"]):
-                conn.execute("UPDATE enrollments SET state='EXPIRED', verifier_cipher=x'' WHERE enrollment_id=?",
-                             (enrollment_id,))
-                conn.commit()
-                raise HTTPException(status.HTTP_410_GONE, "solicitud expirada")
+            # El estado va antes que la caducidad: CONSUMED/REVOKED/EXPIRED son finales y
+            # una llamada sin autenticar no puede reescribirlos (hallazgo de droidark en #17).
             if row["state"] not in ("CREATED", "CHALLENGED"):
                 raise HTTPException(status.HTTP_409_CONFLICT, "solicitud no disponible")
+            if self._expired(row["expires_at"]):
+                conn.execute("UPDATE enrollments SET state='EXPIRED', verifier_cipher=x'' "
+                             "WHERE enrollment_id=? AND state IN ('CREATED', 'CHALLENGED')", (enrollment_id,))
+                conn.commit()
+                raise HTTPException(status.HTTP_410_GONE, "solicitud expirada")
             if scheme != row["scheme"]:
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, "el esquema no coincide con la solicitud")
             challenge_id = "chl-" + secrets.token_hex(16)
@@ -301,8 +310,8 @@ class BrokerStore:
             if row is None or challenge is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "solicitud o reto no encontrado")
             if row["state"] == "CHALLENGED" and self._expired(row["expires_at"]):
-                conn.execute("UPDATE enrollments SET state='EXPIRED', verifier_cipher=x'' WHERE enrollment_id=?",
-                             (enrollment_id,))
+                conn.execute("UPDATE enrollments SET state='EXPIRED', verifier_cipher=x'' "
+                             "WHERE enrollment_id=? AND state='CHALLENGED'", (enrollment_id,))
                 conn.commit()
                 raise HTTPException(status.HTTP_410_GONE, "solicitud expirada")
             if row["state"] != "CHALLENGED" or challenge["used"] or self._expired(challenge["expires_at"]):
