@@ -4,15 +4,15 @@ services:
     environment:
       NODE_ID: axis-node-a
       NODE_ROLE: axis-controller
-      PEER_URL: http://node-b:8000
+      PEER_URL: http://node-droidark:8000
     ports:
       - "127.0.0.1:8101:8000"
     networks: [health-pilot]
 
-  node-b:
+  node-droidark:
     build: ./health-service
     environment:
-      NODE_ID: comercia-node-b
+      NODE_ID: node-droidark
       NODE_ROLE: comercia-worker
       PEER_URL: http://node-a:8000
     ports:

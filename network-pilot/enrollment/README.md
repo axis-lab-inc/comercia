@@ -76,7 +76,7 @@ Esto se hace una sola vez en el panel de `Axis- Lab`. Los scripts no lo hacen.
 5. Al terminar, el script imprime **una sola línea JSON**. Es lo único que se publica en el PR:
 
    ```json
-   {"schema":"axis-comercia.enrollment-report/v1","enrollment_id":"enr-…","node_id":"comercia-node-b","role":"comercia-worker","state":"ENROLLED","checks":[{"path":"/health/ready","http":"200","payload_sha256":"…"},{"path":"/peer/health","http":"200","payload_sha256":"…"}]}
+   {"schema":"axis-comercia.enrollment-report/v1","enrollment_id":"enr-…","node_id":"node-droidark","role":"comercia-worker","state":"ENROLLED","checks":[{"path":"/health/ready","http":"200","payload_sha256":"…"},{"path":"/peer/health","http":"200","payload_sha256":"…"}]}
    ```
 
    No incluye la frase, tokens, hostname, IP pública ni Mesh IP.
