@@ -1,0 +1,50 @@
+name: Discord PR notification
+# Envía a Discord el resumen de cada PR (título, resumen, autor, imagen y JSON adjunto).
+# pull_request_target: corre con el código de main y tiene acceso al secreto también en PRs desde forks.
+# Por eso NUNCA se hace checkout del código del PR: solo se lee el evento.
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Número del PR a reenviar (prueba manual)
+        required: true
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: discord-pr-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: false
+jobs:
+  notify:
+    # Repositorio público: solo avisan PRs de miembros/colaboradores (o la prueba manual), para evitar spam en el canal.
+    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Evento manual desde la API
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          case "$PR" in (''|*[!0-9]*) echo "::error::número de PR inválido"; exit 1;; esac
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+            | jq --arg repo "$GITHUB_REPOSITORY" '{action: "manual", repository: {full_name: $repo}, pull_request: .}' > "$RUNNER_TEMP/event.json"
+      - name: Enviar resumen a Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_PR_IMAGE_URL: ${{ vars.DISCORD_PR_IMAGE_URL }}
+          DISCORD_USERNAME: ComercIA
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then EV="$RUNNER_TEMP/event.json"; else EV="$GITHUB_EVENT_PATH"; fi
+          python .github/scripts/discord_pr.py --event "$EV" --out "$RUNNER_TEMP/pr-summary.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr-summary
+          path: ${{ runner.temp }}/pr-summary.json
+          retention-days: 14
