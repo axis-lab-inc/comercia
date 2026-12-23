@@ -156,9 +156,10 @@ def multipart(message, filename, data):
     boundary = uuid.uuid4().hex
     body = b"".join([
         (f'--{boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\n'
-         "Content-Type: application/json\r\n\r\n").encode() + json.dumps(message).encode() + b"\r\n",
+         "Content-Type: application/json; charset=utf-8\r\n\r\n").encode()
+        + json.dumps(message, ensure_ascii=False).encode("utf-8") + b"\r\n",
         (f'--{boundary}\r\nContent-Disposition: form-data; name="files[0]"; filename="{filename}"\r\n'
-         "Content-Type: application/json\r\n\r\n").encode() + data + b"\r\n",
+         "Content-Type: application/json; charset=utf-8\r\n\r\n").encode() + data + b"\r\n",
         f"--{boundary}--\r\n".encode(),
     ])
     return body, f"multipart/form-data; boundary={boundary}"
@@ -181,7 +182,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    event = json.loads(pathlib.Path(a.event).read_text(encoding="utf-8"))
+    # utf-8-sig: acepta el evento con o sin BOM (p. ej. guardado desde Windows).
+    event = json.loads(pathlib.Path(a.event).read_text(encoding="utf-8-sig"))
     s = summarize(event, os.environ.get("DISCORD_PR_IMAGE_URL") or None)
     data = json.dumps(s, ensure_ascii=False, indent=2).encode("utf-8")
     pathlib.Path(a.out).write_bytes(data)

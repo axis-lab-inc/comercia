@@ -93,6 +93,27 @@ class DiscordPrTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISCORD_USERNAME": "ComercIA"}):
             self.assertEqual(discord_pr.payload(s)["username"], "ComercIA")
 
+    def test_latin_characters_survive_utf8(self):
+        texto = "Notificación: añadir señal de ñandú, acción pública ¿sí? ¡Ü!"
+        s = discord_pr.summarize(event(title=texto, body="- Administrative summary: " + texto))
+        p = discord_pr.payload(s)
+        self.assertIn(texto, p["embeds"][0]["title"])
+        data = json.dumps(s, ensure_ascii=False).encode("utf-8")
+        body, _ = discord_pr.multipart(p, "pr-7.json", data)
+        self.assertIn(texto.encode("utf-8"), body)
+        self.assertIn(b"charset=utf-8", body)
+        self.assertNotIn("Ã".encode("utf-8"), body)
+        part = body.split(b"\r\n\r\n", 1)[1].split(b"\r\n--", 1)[0]
+        self.assertEqual(json.loads(part.decode("utf-8"))["embeds"][0]["description"], texto)
+
+    def test_event_with_bom(self):
+        with tempfile.TemporaryDirectory() as d:
+            ev = pathlib.Path(d, "ev.json"); out = pathlib.Path(d, "out.json")
+            ev.write_bytes(b"\xef\xbb\xbf" + json.dumps(event(title="Acción"), ensure_ascii=False).encode("utf-8"))
+            with mock.patch.dict(os.environ, {"DISCORD_WEBHOOK_URL": ""}):
+                self.assertEqual(discord_pr.main(["--event", str(ev), "--out", str(out), "--dry-run"]), 0)
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["title"], "Acción")
+
     def test_multipart_contains_payload_and_file(self):
         body, ctype = discord_pr.multipart({"content": "hola"}, "pr-7.json", b'{"n": 7}')
         boundary = ctype.split("boundary=")[1].encode()
