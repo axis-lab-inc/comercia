@@ -18,15 +18,27 @@ concurrency:
   cancel-in-progress: false
 jobs:
   notify:
-    # Repositorio público: solo avisan PRs de miembros/colaboradores (o la prueba manual), para evitar spam en el canal.
-    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     steps:
+      # Repositorio público: solo avisan PRs de miembros/colaboradores (o la prueba manual), para evitar spam en el
+      # canal. El filtro va en un paso y no en el `if` del job: con ese `if`, los eventos pull_request_target
+      # terminaban en startup_failure (0035).
+      - name: Filtro anti-spam
+        id: filtro
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ASOCIACION: ${{ github.event.pull_request.author_association }}
+        run: |
+          case "$EVENT_NAME:$ASOCIACION" in
+            workflow_dispatch:*|*:OWNER|*:MEMBER|*:COLLABORATOR) echo "avisar=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "avisar=false" >> "$GITHUB_OUTPUT"; echo "::notice::sin aviso: autor $ASOCIACION" ;;
+          esac
       - uses: actions/checkout@v4
+        if: steps.filtro.outputs.avisar == 'true'
         with:
           persist-credentials: false
       - name: Evento manual desde la API
-        if: github.event_name == 'workflow_dispatch'
+        if: steps.filtro.outputs.avisar == 'true' && github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
@@ -35,6 +47,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
             | jq --arg repo "$GITHUB_REPOSITORY" '{action: "manual", repository: {full_name: $repo}, pull_request: .}' > "$RUNNER_TEMP/event.json"
       - name: Enviar resumen a Discord
+        if: steps.filtro.outputs.avisar == 'true'
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_PR_IMAGE_URL: ${{ vars.DISCORD_PR_IMAGE_URL }}
@@ -44,6 +57,7 @@ jobs:
           if [ "$EVENT_NAME" = workflow_dispatch ]; then EV="$RUNNER_TEMP/event.json"; else EV="$GITHUB_EVENT_PATH"; fi
           python .github/scripts/discord_pr.py --event "$EV" --out "$RUNNER_TEMP/pr-summary.json"
       - uses: actions/upload-artifact@v4
+        if: steps.filtro.outputs.avisar == 'true'
         with:
           name: pr-summary
           path: ${{ runner.temp }}/pr-summary.json
