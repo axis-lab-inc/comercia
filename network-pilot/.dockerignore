@@ -1,0 +1,4 @@
+**
+!enrollment-broker/requirements.txt
+!enrollment-broker/app/**
+!enrollment/client/**

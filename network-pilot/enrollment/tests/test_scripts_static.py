@@ -24,7 +24,8 @@ def test_sin_secretos_ni_ips_reales():
 def test_la_frase_no_pasa_por_argumentos_ni_variables():
     for p in SCRIPTS:
         t = text(p).lower()
-        assert "--phrase" not in t and "axis_phrase" not in t and "read -s" not in t, p
+        # Solo se admite la RUTA del archivo numerado (v2), nunca el valor.
+        assert not re.search(r"--phrase(?!-file)", t) and "axis_phrase" not in t and "read -s" not in t, p
 
 
 def test_bash_estricto_y_sin_traza():
@@ -59,7 +60,7 @@ def test_env_example_solo_claves_admitidas():
     keys = {l.split("=", 1)[0] for l in text(ROOT / "enrollment.env.example").splitlines()
             if l and not l.startswith("#")}
     assert keys == {"AXIS_ENROLLMENT_ID", "AXIS_BROKER_URL", "AXIS_TEAM", "AXIS_NODE_ALIAS",
-                    "AXIS_NODE_ROLE", "AXIS_AUTO_CONNECT", "AXIS_HEALTH_PORT"}
+                    "AXIS_NODE_ROLE", "AXIS_AUTO_CONNECT", "AXIS_HEALTH_PORT", "AXIS_BROKER_CA", "AXIS_ACCESS_FILE"}
 
 
 def test_requirements_con_hashes():

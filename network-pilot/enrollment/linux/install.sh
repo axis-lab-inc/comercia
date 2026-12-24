@@ -21,7 +21,7 @@ readonly MESH_RANGE="100.96.0.0/12"
 
 # Códigos de salida: 0 OK, 2 uso, 3 broker, 4 local, 10 BLOCKED (falta dependencia externa).
 ENROLLMENT_ID="" BROKER_URL="" TEAM="" ALIAS="" ROLE="" AUTO_CONNECT="1" HEALTH_PORT="8000"
-SKIP_INSTALL=0 CREDENTIALS_WRITTEN=0
+SKIP_INSTALL=0 CREDENTIALS_WRITTEN=0 PHRASE_FILE="" KEEP_PHRASE_FILE=0 BROKER_CA="" ACCESS_FILE=""
 
 log() { printf '[axis-enroll] %s\n' "$*" >&2; }
 die() { log "ERROR: $2"; exit "$1"; }
@@ -36,6 +36,10 @@ Uso: sudo install.sh --enrollment-id ID --broker-url https://HOST [opciones]
   --auto-connect N   0..1440 (AXIS_AUTO_CONNECT, por defecto 1)
   --health-port P    puerto del piloto health (AXIS_HEALTH_PORT, por defecto 8000)
   --skip-install     no instala ni actualiza el cliente
+  --broker-ca F      CA privada del broker (AXIS_BROKER_CA), PEM
+  --access-file F    llave de Cloudflare Access de la URL del broker (AXIS_ACCESS_FILE), 0600
+  --phrase-file F    contrato v2: archivo numerado 1:valor … 6:valor, 0600 de root;
+                     se borra al consumir el enrolamiento salvo --keep-phrase-file
 EOF
   exit 2
 }
@@ -54,6 +58,8 @@ load_env_file() {
       AXIS_NODE_ROLE) ROLE="$value" ;;
       AXIS_AUTO_CONNECT) AUTO_CONNECT="$value" ;;
       AXIS_HEALTH_PORT) HEALTH_PORT="$value" ;;
+      AXIS_BROKER_CA) BROKER_CA="$value" ;;
+      AXIS_ACCESS_FILE) ACCESS_FILE="$value" ;;
       *) die 2 "clave no admitida en $file: $key (el archivo no lleva secretos)" ;;
     esac
   done < "$file"
@@ -71,6 +77,10 @@ parse_args() {
       --auto-connect) AUTO_CONNECT="${2:?}"; shift 2 ;;
       --health-port) HEALTH_PORT="${2:?}"; shift 2 ;;
       --skip-install) SKIP_INSTALL=1; shift ;;
+      --phrase-file) PHRASE_FILE="${2:?}"; shift 2 ;;
+      --broker-ca) BROKER_CA="${2:?}"; shift 2 ;;
+      --access-file) ACCESS_FILE="${2:?}"; shift 2 ;;
+      --keep-phrase-file) KEEP_PHRASE_FILE=1; shift ;;
       -h|--help) usage ;;
       *) log "argumento desconocido: $1"; usage ;;
     esac
@@ -152,15 +162,30 @@ health_check() {
 main() {
   parse_args "$@"
   [[ "$(id -u)" == 0 ]] || die 4 "ejecuta como root (sudo)"
-  [[ -t 0 ]] || die 2 "se necesita una terminal interactiva para la frase"
+  if [[ -n "$PHRASE_FILE" ]]; then
+    [[ -f "$PHRASE_FILE" ]] || die 2 "no existe el archivo de la frase"
+    [[ "$(stat -c '%u %a' "$PHRASE_FILE")" =~ ^0\ [46]00$ ]] || die 2 "el archivo de la frase debe ser de root y 0600 (chmod 600)"
+  else
+    [[ -t 0 ]] || die 2 "se necesita una terminal interactiva para la frase"
+  fi
 
   log "1/6 cliente Cloudflare One"; install_client
   log "2/6 cliente de enrolamiento"; install_helper
 
   log "3/6 reto con el broker y mdm.xml temporal"
   CREDENTIALS_WRITTEN=1
+  local phrase_args=()
+  [[ -n "$PHRASE_FILE" ]] && phrase_args=(--phrase-file "$PHRASE_FILE")
+  [[ -n "$BROKER_CA" ]] && phrase_args+=(--ca-file "$BROKER_CA")
+  [[ -n "$ACCESS_FILE" ]] && phrase_args+=(--access-file "$ACCESS_FILE")
   "$VENV/bin/python" -I "$CLIENT_DIR/axis_enroll.py" enroll --mdm-path "$MDM_PATH" --team "$TEAM" \
-    --auto-connect "$AUTO_CONNECT" --enrollment-id "$ENROLLMENT_ID" --broker-url "$BROKER_URL" >/dev/null
+    --auto-connect "$AUTO_CONNECT" --enrollment-id "$ENROLLMENT_ID" --broker-url "$BROKER_URL" \
+    "${phrase_args[@]}" >/dev/null
+  # La frase ya quedó consumida en el broker: el archivo no sirve más.
+  if [[ -n "$PHRASE_FILE" && "$KEEP_PHRASE_FILE" == 0 ]]; then
+    shred -u "$PHRASE_FILE" 2>/dev/null || rm -f "$PHRASE_FILE"
+    log "archivo de la frase borrado (consumida)"
+  fi
 
   log "4/6 registro y conexión"
   systemctl restart warp-svc

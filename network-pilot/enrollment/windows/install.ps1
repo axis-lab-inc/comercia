@@ -28,6 +28,14 @@ param(
   [string]$MsiPath,
   # Mesh IP del otro nodo piloto: solo para la regla de firewall local. No se reporta.
   [string]$PeerMeshIp,
+  # Contrato v2: archivo numerado 1:valor … 6:valor con ACL solo de Administradores
+  # y SYSTEM. Se borra al consumir el enrolamiento salvo -KeepPhraseFile.
+  [string]$PhraseFile,
+  # CA privada que firmó el certificado del broker (PEM).
+  [string]$BrokerCa,
+  # Llave de Cloudflare Access de la URL del broker (archivo con ACL de administrador).
+  [string]$AccessFile,
+  [switch]$KeepPhraseFile,
   [switch]$SkipInstall
 )
 
@@ -63,6 +71,8 @@ function Read-EnvFile([string]$Path) {
       'AXIS_NODE_ROLE'     { if (-not $script:Role)         { $script:Role = $value } }
       'AXIS_AUTO_CONNECT'  { $script:AutoConnect = [int]$value }
       'AXIS_HEALTH_PORT'   { $script:HealthPort = [int]$value }
+      'AXIS_BROKER_CA'     { if (-not $script:BrokerCa) { $script:BrokerCa = $value } }
+      'AXIS_ACCESS_FILE'   { if (-not $script:AccessFile) { $script:AccessFile = $value } }
       default { Exit-Enroll 2 "clave no admitida en ${Path}: $key (el archivo no lleva secretos)" }
     }
   }
@@ -72,6 +82,16 @@ function Protect-Path([string]$Path) {
   # Solo Administradores (S-1-5-32-544) y SYSTEM (S-1-5-18), sin herencia.
   & icacls.exe $Path /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
   if ($LASTEXITCODE -ne 0) { Exit-Enroll 4 "no se pudo proteger $Path" }
+}
+
+function Test-PhraseFileAcl([string]$Path) {
+  # Rechaza el archivo si alguien fuera de Administradores, SYSTEM o el dueño puede leerlo.
+  $open = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545')   # Everyone, Authenticated Users, Users
+  foreach ($rule in (Get-Acl -LiteralPath $Path).Access) {
+    $sid = try { $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { '' }
+    if ($rule.AccessControlType -eq 'Allow' -and $open -contains $sid) { return $false }
+  }
+  return $true
 }
 
 function Invoke-Helper([string[]]$HelperArgs) {
@@ -150,7 +170,12 @@ if (-not ($Team -and $Alias -and $Role)) { Exit-Enroll 2 'faltan -Team, -Alias o
 if (-not $BrokerUrl) { Exit-Enroll 10 'BLOCKED: no hay URL del broker Axis Enrollment (servicio pendiente; no se inventa)' }
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Exit-Enroll 4 'ejecuta PowerShell como administrador' }
-if ([Console]::IsInputRedirected) { Exit-Enroll 2 'se necesita una consola interactiva para la frase' }
+if ($PhraseFile) {
+  if (-not (Test-Path -LiteralPath $PhraseFile -PathType Leaf)) { Exit-Enroll 2 'no existe el archivo de la frase' }
+  if (-not (Test-PhraseFileAcl $PhraseFile)) {
+    Exit-Enroll 2 'el archivo de la frase es legible por Everyone/Users: muévelo fuera del escritorio y aplica icacls (ver README)'
+  }
+} elseif ([Console]::IsInputRedirected) { Exit-Enroll 2 'se necesita una consola interactiva para la frase' }
 
 try {
   Write-EnrollLog '1/7 cliente Cloudflare One'; Install-Client
@@ -158,10 +183,22 @@ try {
 
   Write-EnrollLog '3/7 reto con el broker y mdm.xml temporal'
   $script:CredentialsWritten = $true
+  $phraseArgs = @()
+  if ($PhraseFile) { $phraseArgs = @('--phrase-file', $PhraseFile) }
+  if ($BrokerCa) { $phraseArgs += @('--ca-file', $BrokerCa) }
+  if ($AccessFile) {
+    if (-not (Test-PhraseFileAcl $AccessFile)) { Exit-Enroll 2 'el archivo de Access es legible por Everyone/Users: aplica icacls (ver README)' }
+    $phraseArgs += @('--access-file', $AccessFile)
+  }
   & $VenvPy -I $ClientPy enroll --mdm-path $MdmPath --team $Team --auto-connect "$AutoConnect" `
-      --enrollment-id $EnrollmentId --broker-url $BrokerUrl --tmp-dir $StageDir | Out-Null
+      --enrollment-id $EnrollmentId --broker-url $BrokerUrl --tmp-dir $StageDir @phraseArgs | Out-Null
   $code = $LASTEXITCODE
   if ($code -ne 0) { Exit-Enroll $code 'el enrolamiento con el broker falló' }
+  # La frase ya quedó consumida en el broker: el archivo no sirve más.
+  if ($PhraseFile -and -not $KeepPhraseFile) {
+    Remove-Item -LiteralPath $PhraseFile -Force
+    Write-EnrollLog 'archivo de la frase borrado (consumida)'
+  }
   Protect-Path $MdmPath
 
   Write-EnrollLog '4/7 registro y conexión'

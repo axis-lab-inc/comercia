@@ -2,7 +2,7 @@
 
 Instrucciones y scripts para unir una computadora Linux o Windows a la organización Cloudflare One `Axis- Lab` (nombre técnico `lingering-moon-097c`) como **headless client device**. El nodo se enrola con un service token entregado por el broker `Axis Enrollment` y queda en modo WARP con su Mesh IP. Así los dos nodos del piloto health (`../README.md`) se consultan por `/peer/health` sin abrir puertos a Internet.
 
-> **Estado: BLOCKED.** El broker `Axis Enrollment` y la política `Service Auth` de Cloudflare todavía no existen. Sin `AXIS_BROKER_URL`, los scripts salen con el código `10` y el mensaje `BLOCKED`. Este documento no afirma que el autoenrolamiento esté completo.
+> **Estado: BLOCKED.** El broker `Axis Enrollment` ya existe en `../enrollment-broker/` (PR #17), pero todavía no hay una URL desplegada ni una política `Service Auth` real en Cloudflare. Sin `AXIS_BROKER_URL`, los scripts salen con el código `10` y el mensaje `BLOCKED`. Este documento no afirma que el autoenrolamiento esté completo.
 
 ## Qué hace cada pieza
 
@@ -80,6 +80,64 @@ Esto se hace una sola vez en el panel de `Axis- Lab`. Los scripts no lo hacen.
    ```
 
    No incluye la frase, tokens, hostname, IP pública ni Mesh IP.
+
+### Variante v2: seis valores propios en un archivo numerado
+
+El usuario decidió en la entrada 0025 que se puede enrolar con **seis valores propios**, guardados en un archivo con este formato:
+
+```text
+1:<valor>
+2:<valor>
+…
+6:<valor>
+```
+
+Los valores pueden tener mayúsculas, dígitos y símbolos. Se normalizan con NFKC, sin pasar a minúsculas. El admin importa el mismo archivo en el broker con `python -m app.admin import` (ver `../enrollment-broker/README.md`).
+
+1. **Saca el archivo del escritorio y protégelo.** Así nadie más lo lee.
+
+   **Windows** (PowerShell como administrador):
+
+   ```powershell
+   New-Item -ItemType Directory -Force C:\ProgramData\AxisEnroll | Out-Null
+   Move-Item "$env:USERPROFILE\Desktop\.env" C:\ProgramData\AxisEnroll\frase.env
+   icacls C:\ProgramData\AxisEnroll\frase.env /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"
+   ```
+
+   **Linux:**
+
+   ```bash
+   sudo install -m 600 -o root -g root ./.env /root/frase.env && shred -u ./.env
+   ```
+
+2. **Enrola con la ruta del archivo**, nunca con los valores:
+
+   ```bash
+   sudo ./install.sh --env-file ../enrollment.env --phrase-file /root/frase.env
+   ```
+
+   ```powershell
+   .\install.ps1 -EnvFile ..\enrollment.env -PhraseFile C:\ProgramData\AxisEnroll\frase.env -PeerMeshIp <Mesh-IP-del-otro-nodo>
+   ```
+
+   El script se niega a seguir en dos casos: si en Linux el archivo no es `0600` de root, o si en Windows lo pueden leer Everyone, Users o Authenticated Users.
+
+3. **Fija la CA del broker.** El broker del piloto usa una CA privada: pasa su `ca.pem` con `--broker-ca`, `-BrokerCa` o `AXIS_BROKER_CA`. La huella SHA-256 se publica en el PR #17; compárala antes de usar el archivo.
+
+4. **Llave de Cloudflare Access.** La URL pública del broker (`enroll.axis-lab.dev`) está protegida por una aplicación Access con política *Service Auth*. Para llegar al broker, el instalador manda las cabeceras de ese service token, que es la llave de la puerta. Ese token es **distinto** de los service tokens de *Device enrollment* de WARP que entrega el broker.
+
+   Recibes la llave por un canal privado y la guardas en un archivo protegido:
+
+   ```text
+   CF_ACCESS_CLIENT_ID=<…>.access
+   CF_ACCESS_CLIENT_SECRET=<…>
+   ```
+
+   Protégelo con `chmod 600` en Linux, o en Windows con `icacls <archivo> /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"`. Pásalo con `--access-file`, `-AccessFile` o `AXIS_ACCESS_FILE`. Los valores nunca van en argumentos, logs ni en el PR.
+
+5. **Al consumirse la solicitud, el script borra el archivo.** Con `shred` en Linux; en Windows con `Remove-Item`. Para conservarlo, usa `--keep-phrase-file` o `-KeepPhraseFile`.
+
+Si otro nodo usa los mismos valores, por ejemplo una copia en el `.env` de droidark, el admin tiene que crearle **su propia** solicitud, con otro `enrollment_id` y otro `token_ref`. Cada solicitud se consume una sola vez.
 
 ### Códigos de salida
 
@@ -164,8 +222,8 @@ El broker guarda el material derivado por Argon2id, no la frase.
 ```bash
 cd network-pilot/enrollment
 python -m venv .venv && . .venv/bin/activate
-pip install --require-hashes -r client/requirements.txt && pip install pytest
-pytest tests
+pip install --require-hashes -r client/requirements.txt && pip install pytest==9.0.1
+python -m pytest tests
 ```
 
 Los validadores estáticos comprueban estas reglas:
