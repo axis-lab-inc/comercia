@@ -1,9 +1,10 @@
 name: Discord PR notification
 # Envía a Discord el resumen de cada PR (título, resumen, autor, imagen y JSON adjunto).
-# pull_request_target: corre con el código de main y tiene acceso al secreto también en PRs desde forks.
-# Por eso NUNCA se hace checkout del código del PR: solo se lee el evento.
+# Evento pull_request y no pull_request_target: GitHub bloquea pull_request_target por defecto en repositorios
+# públicos (0036). Con pull_request corre el código de la rama de merge del PR; los PR desde forks no reciben
+# secretos, así que no pueden usar el webhook aunque cambien este archivo, y el filtro anti-spam ya los descarta.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review, closed]
   workflow_dispatch:
     inputs:
@@ -21,8 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Repositorio público: solo avisan PRs de miembros/colaboradores (o la prueba manual), para evitar spam en el
-      # canal. El filtro va en un paso y no en el `if` del job: con ese `if`, los eventos pull_request_target
-      # terminaban en startup_failure (0035).
+      # canal. Va en un paso (0035); el startup_failure de entonces era el bloqueo de pull_request_target (0036).
       - name: Filtro anti-spam
         id: filtro
         env:
