@@ -10,4 +10,5 @@ Para el contexto del producto, decisiones y registro secuencial, consulta:
 
 - [Whitepaper](whitepaper.md)
 - [Flujo de negocio](context-flujo-negocio/README.md)
+- [Base de datos de la aplicación](base-de-datos.md)
 - [Registro de contexto](context/)
