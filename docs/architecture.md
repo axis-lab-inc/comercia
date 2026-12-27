@@ -1,6 +1,6 @@
 # Arquitectura de la aplicación ComercIA
 
-> Borrador vivo. Última actualización: 2026-12-12 · Autor: Fozz.
+> Borrador vivo. Última actualización: 2026-12-26 · Autor: Fozz.
 > Estado: diseño, sin código. Contexto de cada cambio en [`docs/context/`](context/README.md). Concepto del producto en [`whitepaper.md`](whitepaper.md).
 
 ## Resumen
@@ -15,11 +15,13 @@ Decisiones de este borrador:
 | Frontend | React con TypeScript (Vite), como PWA | Decidido por Fozz (2026-12-12; reemplaza a Next.js) |
 | Base de datos de la aplicación | PostgreSQL con PostGIS | Decidido por Fozz; ver *Base de datos* |
 | Base de datos del motor | Separada de la de la aplicación; su tecnología la decide el motor | Propuesta; ver *Base de datos* |
-| Monolito o microservicios | Monolito modular + motor aparte | Propuesta |
-| Tracking de transportistas | Sin Kafka en el piloto; eventos de recolección y entrega, y GPS por etapas | Propuesta; ver *Tracking de transportistas* |
+| Monolito o microservicios | Monolito modular + motor aparte | Decidido por Fozz (2026-12-26) |
+| Tracking de transportistas | Sin Kafka en el piloto; eventos de recolección y entrega, y GPS por etapas | Decidido por Fozz (2026-12-26); ver *Tracking de transportistas* |
 | Medios de pago | DiMo, PayPal y tarjeta dentro de la app; sin efectivo | Decidido por Fozz |
-| División del pago | Una orden = un vendedor; flete en un segundo pago dividido hacia el transportista | Propuesta |
-| Canales | Web app instalable (PWA), panel interno de alta asistida, avisos por WhatsApp | Propuesta |
+| División del pago | Un pago por vendedor y uno por transportista, después de la asignación | Decidido por Fozz (2026-12-26); falta validarlo con el proveedor |
+| Canales | Web app instalable (PWA), pantallas de operador en React, avisos por WhatsApp | Decidido por Fozz (2026-12-26) |
+| Migraciones | Flyway (SQL versionado), en lugar de Alembic | Decidido por Fozz (2026-12-26) |
+| Comisión | Porcentaje de lo que el comprador paga de verdad | Decidido por Fozz (2026-12-26) |
 | Optimización | Por lotes (cada noche o cada pocas horas), nunca en tiempo real al inicio | Decidido en el whitepaper |
 | Escala | Red de dos niveles y crecimiento por regiones | Decidido en el whitepaper |
 
@@ -114,7 +116,7 @@ Cada módulo es un paquete de Python dentro de la misma aplicación FastAPI, con
 | --- | --- | --- |
 | Identidad y organizaciones | Registro, inicio de sesión, organizaciones, roles, ubicaciones, verificación (RFC, cuenta del proveedor de pagos) | Alta asistida por operador para productores sin experiencia digital |
 | Catálogo y lotes | Productos, lotes con atributos de calidad (variedad, altura, proceso, humedad, puntaje de taza), inventario y precio piso | El lote es la unidad de trazabilidad: de qué finca, qué tostador, a qué comprador |
-| Pedidos | Carrito, orden, ventana de entrega, estados y cancelaciones | Una orden tiene un solo vendedor (ver *Pagos*) |
+| Pedidos | Operaciones, puja y precio publicado, ventana de entrega, estados y cancelaciones | Una operación puede surtirse con lotes de varios vendedores; cada venta tiene uno solo (ver *Pagos*) |
 | Logística | Regiones, hubs, tramos, transportistas, envíos, rutas, prueba de entrega | Arma el problema para el motor y aplica su solución |
 | Precios y reparto | Precio de venta, comisión, flete, precio piso, regla de reparto versionada y explicación de cada pago | Las reglas son públicas y versionadas; cada liquidación guarda qué versión usó |
 | Pagos y liquidación | Checkout, pagos divididos, reembolsos, conciliación con el proveedor | ComercIA no guarda saldo; solo registra lo que el proveedor confirma |
@@ -132,32 +134,34 @@ sequenceDiagram
     participant A as App ComercIA
     participant P as Proveedor de pagos
     participant M as Motor (por lotes)
-    actor V as Vendedor
-    actor T as Transportista
+    actor V as Vendedores
+    actor T as Transportistas
 
-    C->>A: Elige lotes, ventana de entrega y dirección
-    A->>A: Cotiza producto + flete estimado + comisión
-    C->>A: Confirma
-    A->>P: Pago 1: producto (vendedor + comisión ComercIA)
-    A->>P: Pago 2: flete estimado (transportista + comisión, si aplica)
-    P-->>A: Pagos autorizados
-    A->>V: Nuevo pedido
-    V->>A: Confirma disponibilidad y fecha de recolección
-    Note over A,M: Corte del lote de optimización (p. ej. cada noche)
+    C->>A: Pide producto, cantidad, ventana y precio máximo
+    V->>A: Ofrecen lotes con precio piso (oferta sellada)
+    T->>A: Cotizan flete y capacidad
+    Note over A,M: Cierre de la ronda (p. ej. cada noche)
     A->>M: Problema: pedidos, lotes, transportistas, tramos
     M-->>A: Asignaciones y rutas
-    A->>A: Verifica la solución y la publica (operador puede ajustar)
-    A->>T: Ruta propuesta
-    T->>A: Acepta
+    A->>A: Verifica la solución y reserva los lotes (operador puede ajustar)
+    A->>C: Precio final y desglose
+    C->>P: Paga en un checkout: un pago por vendedor y uno por transportista
+    P-->>A: Todos los pagos autorizados
+    A->>V: Venta confirmada
+    A->>T: Ruta confirmada
     T->>V: Recolecta (evidencia: foto, peso)
     T->>C: Entrega (evidencia: foto, firma o código)
-    A->>P: Libera fondos a vendedor y transportista
+    A->>P: Libera fondos a vendedores y transportistas
     A->>A: Calcula reparto, retenciones y explicación del pago
 ```
 
-**Estados de una orden:** `borrador → pagada → confirmada → asignada → recolectada → en_transito → entregada → liquidada`, con salidas a `cancelada`, `reembolsada` o `en_disputa`. Cada cambio de estado es un evento con fecha, autor y motivo. Para compradores de volumen, la máquina de estados del mercado B2B con puja y clearing que se discute en el [flujo de negocio](context-flujo-negocio/README.md) (issue #10) reemplazará el tramo inicial; cuando se fusione, estos estados se alinean con ella.
+**El pago va después de la asignación.** Así no se cobra algo que quizá no se pueda surtir. Si el pago no llega a tiempo, la reserva expira y los lotes se liberan; los tiempos se definen en el issue #10.
 
-**Flete estimado contra flete real:** el comprador paga un flete estimado al confirmar. Si la ruta optimizada sale más barata, la diferencia es parte del excedente que se reparte; si sale más cara, ComercIA absorbe la diferencia en el piloto y el dato sirve para recalibrar la cotización. Así el comprador nunca recibe un cargo extra después de pagar.
+**Consumidor final:** no puja. Elige un paquete a precio publicado, la app reserva el inventario y cobra enseguida; no espera al motor.
+
+**Estados de la operación:** `BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRANSITO → ENTREGADA → LIQUIDADA`, con salidas a `EXPIRADA`, `CANCELADA` o `EN_DISPUTA`. A precio publicado se pasa de `BORRADOR` a `RESERVADA`. `CONFIRMADA` significa que todos los pagos están autorizados. La recolección se sigue en el estado de cada pierna del envío. Cada cambio de estado es un evento con fecha, autor y motivo. El detalle está en el diseño de la base de datos (PR #14) y en el issue #10.
+
+**Flete:** en una puja, el comprador paga el flete ya asignado. A precio publicado paga un flete estimado: si el real sale más barato, la diferencia es parte del excedente que se reparte; si sale más caro, ComercIA absorbe la diferencia en el piloto y el dato sirve para recalibrar. En ningún caso recibe un cargo extra después de pagar.
 
 ## La red de dos niveles
 
@@ -173,7 +177,7 @@ En el piloto, la red troncal puede ser casi manual: pocos hubs (uno en Veracruz,
 
 ## Modelo de datos inicial
 
-Entidades principales, sin detalle de columnas. Postgres con PostGIS para ubicaciones y geometrías, a través de SQLAlchemy y GeoAlchemy2; migraciones con Alembic.
+Entidades principales, sin detalle de columnas. Postgres con PostGIS para ubicaciones y geometrías, a través de SQLAlchemy y GeoAlchemy2; migraciones con Flyway. Las columnas están en el diseño de la base de datos (PR #14).
 
 ```mermaid
 erDiagram
@@ -185,21 +189,22 @@ erDiagram
     ORGANIZACION ||--o{ LOTE : produce
     LOTE ||--o{ TRANSFORMACION : "entra / sale"
     PRODUCTO ||--o{ LOTE : clasifica
-    ORGANIZACION ||--o{ ORDEN : "compra / vende"
-    ORDEN ||--|{ LINEA_ORDEN : contiene
-    LINEA_ORDEN }o--|| LOTE : de
-    ORDEN ||--o{ ENVIO : genera
+    ORGANIZACION ||--o{ OPERACION : compra
+    OPERACION ||--o{ ASIGNACION : "se resuelve en"
+    ASIGNACION ||--|{ VENTA : "se surte con"
+    VENTA }o--|| LOTE : de
+    OPERACION ||--o| ENVIO : genera
     ENVIO ||--|{ PIERNA : "se divide en"
     PIERNA }o--|| TRAMO : usa
     PIERNA }o--o| RUTA : "asignada a"
     ORGANIZACION ||--o{ VEHICULO : opera
     RUTA }o--|| VEHICULO : usa
     CORRIDA_MOTOR ||--o{ RUTA : produce
-    ORDEN ||--o{ PAGO : cobra
+    OPERACION ||--o{ PAGO : cobra
     PAGO ||--o{ LIQUIDACION : reparte
     LIQUIDACION }o--|| REGLA_REPARTO : "usa versión"
     LIQUIDACION ||--o{ RETENCION : genera
-    ORDEN ||--o{ EVENTO : registra
+    OPERACION ||--o{ EVENTO : registra
 ```
 
 | Entidad | Qué guarda | Por qué importa |
@@ -209,8 +214,9 @@ erDiagram
 | Tramo | Origen, destino, tipo, costo por kg o por viaje, capacidad, tiempo, operador | Aristas del grafo; se calibran con datos reales |
 | Producto, Lote | Tipo de café, presentación, atributos de calidad, cantidad, precio piso, origen | Trazabilidad y confianza del comprador |
 | Transformación | Lote de entrada, lote de salida, merma, costo | Modela el salto pergamino a tostado que muestra el whitepaper |
-| Orden, Línea de orden | Comprador, vendedor, lotes, cantidades, ventana de entrega | Unidad comercial; un vendedor por orden |
-| Envío, Pierna | Cómo llega la orden; una pierna por tramo y transportista | Red de dos niveles |
+| Operación | Comprador, producto, cantidad, precio máximo o publicado, ventana de entrega | Lo que pide el comprador; recorre la máquina de estados |
+| Asignación, Venta | Resultado del clearing; una venta por lote, con su vendedor y su cantidad | Permite surtir una operación con varias cooperativas |
+| Envío, Pierna | Cómo llega la operación; una pierna por tramo y transportista | Red de dos niveles |
 | Vehículo, Ruta | Capacidad del vehículo; secuencia de paradas asignada | Salida del motor |
 | Corrida del motor | Referencia al manifiesto de la corrida (`run_id` SHA-256 del contrato del motor), estado y si se aplicó | Trazabilidad entre lo que decidió el motor y lo que pasó |
 | Pago | Referencia del proveedor, monto, estado, tipo (producto o flete) | Conciliación |
@@ -233,13 +239,13 @@ erDiagram
 
 | Base | Qué guarda | Tecnología | Quién la decide |
 | --- | --- | --- | --- |
-| Base de la aplicación | Usuarios, organizaciones, lotes, órdenes, pagos, liquidaciones, retenciones, envíos y eventos. Es la fuente de verdad del negocio | PostgreSQL con PostGIS | Decidido |
+| Base de la aplicación | Usuarios, organizaciones, lotes, operaciones, pagos, liquidaciones, retenciones, envíos y eventos. Es la fuente de verdad del negocio | PostgreSQL con PostGIS | Decidido |
 | Base del motor | Problemas enviados, soluciones, manifiestos de corrida, benchmarks y datasets | La que elija el motor (MongoDB es razonable para documentos JSON de corridas) | Octavio |
 
 **Por qué la aplicación va en PostgreSQL y no en MongoDB:**
 
-- Pedidos, pagos, liquidaciones y retenciones cambian juntos y tienen que hacerlo en una sola transacción ACID. Es dinero: no puede quedar un pago registrado sin su orden.
-- Los datos del negocio son muy relacionales (organización → lote → orden → envío → pierna → tramo → transportista) y se consultan cruzando tablas, sobre todo para las métricas del whitepaper.
+- Pedidos, pagos, liquidaciones y retenciones cambian juntos y tienen que hacerlo en una sola transacción ACID. Es dinero: no puede quedar un pago registrado sin su operación.
+- Los datos del negocio son muy relacionales (organización → lote → operación → envío → pierna → tramo → transportista) y se consultan cruzando tablas, sobre todo para las métricas del whitepaper.
 - PostGIS resuelve distancias, zonas y "transportistas cerca de este lote" dentro de la misma base.
 - Cuando haga falta guardar documentos flexibles (atributos de calidad, respuestas de proveedores, el JSON de un problema), Postgres tiene columnas JSONB con índices, sin otra base.
 
@@ -267,7 +273,7 @@ El motor es responsabilidad de Octavio y se diseña en [`math-context/README.md`
 
 ## Tracking de transportistas
 
-**Propuesta: nada de Kafka ni plataformas de streaming en el piloto.** Haciendo números: 50 transportistas mandando su posición cada 30 segundos durante 10 horas son unos 60,000 registros al día. PostgreSQL maneja eso sin esfuerzo, y un clúster de Kafka costaría más de operar que todo el resto del sistema.
+**Decidido (2026-12-26): nada de Kafka ni plataformas de streaming en el piloto.** Haciendo números: 50 transportistas mandando su posición cada 30 segundos durante 10 horas son unos 60,000 registros al día. PostgreSQL maneja eso sin esfuerzo, y un clúster de Kafka costaría más de operar que todo el resto del sistema.
 
 | Etapa | Qué se rastrea | Cómo |
 | --- | --- | --- |
@@ -289,10 +295,11 @@ Los eventos del envío se guardan desde el principio con un esquema estable (tip
 
 **Restricción encontrada:** el split de pagos de Mercado Pago para marketplaces en México es **1:1**: un vendedor por pago, más la comisión del marketplace ([documentación de Mercado Pago](https://www.mercadopago.com.mx/developers/es/docs/split-payments/split-1-1/overview), consultada en diciembre de 2026). No se encontró confirmado un modelo de un pago hacia varios destinatarios. Stripe Connect no ofrece pagos transfronterizos de autoservicio desde plataformas fuera de EE. UU., Reino Unido, el EEE, Canadá o Suiza ([documentación de Stripe](https://docs.stripe.com/docs/connect/cross-border-payouts)), así que una plataforma mexicana pagando a vendedores mexicanos debe validarse directamente con Stripe.
 
-**Propuesta para el piloto:**
+**Decidido para el piloto (2026-12-26), a validar con el proveedor:**
 
-- **Una orden, un vendedor.** El vendedor es quien entrega el producto terminado (la cooperativa que tuesta o el tostador aliado). Si el tostador le compra al productor, esa es otra orden dentro de la red, con su propio pago.
-- **Dos pagos en el mismo checkout:** producto (hacia el vendedor) y flete (hacia el transportista de la pierna principal). Cada uno es un split 1:1 donde ComercIA retiene su comisión.
+- **Una venta, un vendedor.** El vendedor es quien entrega el producto (la cooperativa que tuesta o el tostador aliado). Una operación puede juntar ventas de varias cooperativas, cada una con su pago; el piloto puede limitarse a una. Si el tostador le compra al productor, esa es otra operación dentro de la red, con su propio pago.
+- **Varios pagos en el mismo checkout:** uno por vendedor (producto) y uno por transportista (flete). Cada uno es un split 1:1. La comisión de ComercIA se retiene de los pagos de producto. Con un vendedor y un transportista son dos pagos.
+- **Todos o ninguno:** la operación solo se confirma cuando todos los pagos están autorizados; si uno falla, se cancelan los demás. Hay que validar con el proveedor cuántos cargos admite un checkout sin que el comprador repita sus datos.
 - **Fondos retenidos hasta la entrega**, si el proveedor lo permite, para poder reembolsar sin que ComercIA guarde el dinero.
 - **Alternativa a validar:** que el vendedor pague el flete y lo incluya en su precio. Es más simple para el comprador, pero quita a ComercIA el control del pago al transportista.
 
@@ -305,7 +312,7 @@ Fozz eligió **Python con FastAPI** para el backend y **React con TypeScript** p
 | Capa | Propuesta | Por qué | Alternativa y su costo |
 | --- | --- | --- | --- |
 | Backend | FastAPI, monolito modular (un paquete de Python por módulo) | Decidido. Rápido, tipado con Pydantic y genera el esquema OpenAPI solo | — |
-| ORM y migraciones | SQLAlchemy 2 + GeoAlchemy2 (PostGIS) + Alembic | Estándar maduro en Python; soporta transacciones y geometrías | SQLModel: más corto, pero menos maduro para casos complejos |
+| ORM y migraciones | SQLAlchemy 2 + GeoAlchemy2 (PostGIS); migraciones con Flyway | Estándar maduro en Python. Flyway aplica SQL puro, lo que facilita triggers y PostGIS, y corre aparte de la API | SQLModel: más corto, pero menos maduro para casos complejos |
 | Frontend | React + TypeScript con Vite, instalable como PWA (vite-plugin-pwa) | Decidido. Aplicación de una sola página, servida como archivos estáticos | — |
 | Datos en el frontend | TanStack Query y React Router; tipos y cliente generados desde el OpenAPI de FastAPI | Un cambio en la API rompe la compilación del frontend en lugar de fallar en producción | Escribir los tipos a mano: se desincronizan |
 | Base de datos | PostgreSQL con PostGIS | Decidido. Ver *Base de datos* | — |
@@ -341,10 +348,12 @@ Fozz eligió **Python con FastAPI** para el backend y **React con TypeScript** p
 
 ## Pendientes de arquitectura
 
-- [ ] Confirmar con Fozz: división del pago, canales, monolito modular y tracking sin Kafka.
+- [x] Confirmado por Fozz: división del pago, canales, monolito modular y tracking sin Kafka (2026-12-26).
+- [ ] Validar con el proveedor el cobro de varios pagos en un solo checkout y la cancelación conjunta.
 - [ ] Elegir proveedor de autenticación y cola de tareas.
 - [ ] Validar con Mercado Pago si existe split hacia varios destinatarios en México, y con Stripe si atiende plataformas mexicanas con Connect.
 - [ ] Fusionar la frontera aplicación–motor con el contrato de corridas del motor (con Octavio).
 - [ ] Elegir PAC y validar con un contador el flujo de retenciones.
 - [ ] Definir regiones y hubs concretos del piloto cuando haya primeros productores y compradores.
-- [ ] Detallar columnas del modelo de datos y la máquina de estados de envíos y piernas.
+- [x] Columnas del modelo de datos y estados de la operación: PR #14.
+- [ ] Tiempos de expiración, disputa y recuperación: issue #10.
