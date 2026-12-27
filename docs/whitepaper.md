@@ -148,7 +148,15 @@ Como la comisión es τ_j · P_j, y P_j depende de S, el excedente que cuadra la
 S_{ijk} = \frac{(1-\tau_j)\, b_j - (a_i + t_i + q_k)}{1 - \tau_j\, \beta_c}
 ```
 
-Con eso, lo que paga el comprador es exactamente la suma de lo que reciben los demás: P_j = a_i + t_i + q_k + (β_p + β_t) · S + τ_j · P_j. El signo de S es el de la condición de viabilidad. En centavos se redondean hacia abajo el descuento, la comisión y la parte del transportista, y el vendedor recibe el resto, para que la cuenta siempre cierre.
+Cuando el vendedor compró antes ese café en ComercIA (un procesador o una empacadora), la comisión se cobra solo sobre lo que aumentó el precio: τ_j · (P_j − c_i), donde c_i es lo que él pagó en total por ese café, flete incluido, en la proporción que usa en esta venta. Para un productor c_i = 0 y todo queda como arriba. En general se suma τ_j · c_i al lado izquierdo de la condición de viabilidad y al numerador de S:
+
+```math
+S_{ijk} = \frac{(1-\tau_j)\, b_j + \tau_j\, c_i - (a_i + t_i + q_k)}{1 - \tau_j\, \beta_c}
+```
+
+Si el precio no aumentó, la comisión es cero, nunca negativa. El motivo está en *Cuánto cobra ComercIA*.
+
+Con eso, lo que paga el comprador es exactamente la suma de lo que reciben los demás: P_j = a_i + t_i + q_k + (β_p + β_t) · S + la comisión. El signo de S es el de la condición de viabilidad. En centavos se redondean hacia abajo el descuento, la comisión y la parte del transportista, y el vendedor recibe el resto, para que la cuenta siempre cierre.
 
 La parte de ComercIA ya está en la comisión, así que S se reparte solo entre vendedor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
 
@@ -327,7 +335,12 @@ La regla es una: **cada etapa la hace quien es dueño del café en ese momento, 
 
 **La merma no la absorbe el productor sin verlo.** El café pierde peso al procesarse. Por eso el piso de un café procesado por el productor se calcula sobre el pergamino que se usó. Ejemplo ilustrativo: si 100 kg tostados salieron de 125 kg de pergamino y el intermediario paga 60 pesos por kg, el piso es 1.5 × 60 × 125 = 11,250 pesos (112.50 por kg tostado), y no 9,000. A eso se suma el costo de procesar.
 
-**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. El productor no recibe parte de las ventas posteriores: al aceptar el pago por su grano, esa venta queda cerrada (entrada 0044). Su protección es el piso de esa primera venta. Además, cada operación lleva su flete y su comisión, así que una cadena más larga deja menos margen para repartir. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
+**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. El productor no recibe parte de las ventas posteriores: al aceptar el pago por su grano, esa venta queda cerrada (entrada 0044). Su protección es el piso de esa primera venta. Además, cada operación lleva su propio flete, así que una cadena más larga deja menos margen para repartir. La comisión no se acumula: se cobra solo sobre lo que aumentó el precio. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
+
+**De qué café responde ComercIA.** ComercIA coordina las ventas, los pagos y el transporte de todas las etapas que ocurren dentro de la red; el trabajo lo hace cada dueño del café. Responde por lo que se vende dentro, y no le toca investigar lo que pasó antes. Lo que no puede hacer es prometer lo que no sabe: si un procesador trae grano comprado fuera, no se puede afirmar de qué finca viene ni que al productor se le pagó bien. Por eso:
+
+- **En el piloto** solo entra café vendido por quien lo produjo, o por la cooperativa de esos productores. Un procesador o una empacadora venden únicamente café que compraron en ComercIA.
+- **Después**, si conviene aceptar café de fuera, se mostrará como «origen no verificado», sin que ComercIA tenga que rastrearlo.
 
 Este modelo parte del conocimiento de Fozz sobre el proceso. Una búsqueda breve en diciembre de 2026 no encontró en Veracruz y Chiapas un negocio que claramente tueste café ajeno como único servicio; lo que se anuncia como «maquila» puede ser marca blanca, es decir, café propio con la marca del cliente ([ejemplo en Coatepec](https://cieloabiertocafe.com/maquila)). No es una prueba de que no exista: se confirma con las primeras cooperativas.
 
@@ -336,6 +349,16 @@ Este modelo parte del conocimiento de Fozz sobre el proceso. Una búsqueda breve
 **Propuesta de comisión (hipótesis a validar, no un dato):**
 
 - **10% a 15% del precio de venta**, entendido como lo que el comprador paga de verdad, y retenido al repartir el pago. Sobre el ejemplo de 170 pesos por kg, ComercIA recibiría de 17 a 25 pesos por kg.
+- **Si el mismo café se vende varias veces, la comisión se cobra solo sobre lo que aumentó el precio** (entrada 0045). Así ComercIA gana lo mismo con una venta que con tres, y no se convierte en otra cadena de márgenes. Ejemplo ilustrativo con 10%:
+
+  | Venta | Precio | Si se cobrara sobre toda la venta | Lo que se cobra |
+  | --- | ---: | ---: | ---: |
+  | Productor a procesador | 10,000 | 1,000 | 1,000 |
+  | Procesador a empacadora | 15,000 | 1,500 | 500 |
+  | Empacadora a cafetería | 20,000 | 2,000 | 500 |
+  | **Total** | | **4,500 (22.5% del precio final)** | **2,000 (10% del precio final)** |
+
+  El total es exactamente la tasa por el último precio cuando la tasa es la misma en todas las ventas.
 - **Condición de entrada:** que el productor reciba al menos 1.5 veces lo que le pagaría el intermediario local por la misma cantidad de café. Si con la comisión no se cumple, se baja la comisión en esa ruta o no se vende por ComercIA.
 - **Comisión más baja para cafeterías** (pedidos grandes, menos costo por pedido) y más alta para consumidor final (paquetes chicos).
 
@@ -364,6 +387,8 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [x] Comisión: hipótesis de 10% a 15%, a recalibrar con el margen real de los intermediarios que mida el piloto.
 - [x] El café lo procesa su dueño; si cambia de manos, hay otra operación. No hay un actor que solo tueste, y la empacadora compra el café antes de empacarlo (entrada 0041).
 - [x] El productor que vende su grano no participa en las ventas posteriores de ese café (entrada 0044).
+- [x] En ventas encadenadas, la comisión se cobra solo sobre lo que aumentó el precio (entrada 0045).
+- [x] En el piloto solo entra café vendido por quien lo produjo (entrada 0045).
 - [ ] Preguntar a las primeras cooperativas quién procesa y quién empaca su café, cuánto cuesta y cuánta merma tiene.
 - [ ] Contactar a 2 o 3 organizaciones de productores que ya tuesten y vendan directo.
 - [ ] Contactar a 3 a 5 cafeterías de especialidad como primeros compradores.
