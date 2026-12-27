@@ -49,7 +49,7 @@ Computadora B:
 ```bash
 docker build -t axis-health network-pilot/health-service
 docker run --rm --name axis-health \
-  -e NODE_ID=comercia-node-b \
+  -e NODE_ID=node-droidark \
   -e NODE_ROLE=comercia-worker \
   -e PEER_URL=http://MESH_IP_A:8000 \
   -p MESH_IP_B:8000:8000 axis-health

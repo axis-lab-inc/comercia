@@ -1,7 +1,7 @@
 """Herramienta local del admin para el contrato v2. No expone nada por red.
 
   python -m app.admin import --phrase-file /ruta/protegida/frase.env \\
-      --node-id comercia-node-b --role comercia-worker --service-token-ref node-b
+      --node-id node-droidark --role comercia-worker --service-token-ref node-droidark
 
 Usa la misma configuración que el broker (AXIS_BROKER_DB, AXIS_BROKER_MASTER_KEY,
 AXIS_BROKER_ADMIN_TOKEN, AXIS_SERVICE_TOKENS_FILE). Lee el archivo numerado

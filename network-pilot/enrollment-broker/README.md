@@ -27,7 +27,7 @@ Por decisión del usuario, además de las palabras generadas (v1) se aceptan **s
 
 ```bash
 python -m app.admin import --phrase-file /ruta/protegida/frase.env \
-  --node-id comercia-node-b --role comercia-worker --service-token-ref node-b
+  --node-id node-droidark --role comercia-worker --service-token-ref node-droidark
 # → {"schema": "axis-comercia-enrollment/v2", "enrollment_id": "enr-…", "contract_sha256": "…", "expires_at": "…"}
 ```
 
@@ -103,8 +103,8 @@ export AXIS_BROKER_DB=/var/lib/axis-enrollment/broker.sqlite3
 export AXIS_BROKER_ADMIN_TOKEN='<32 caracteres aleatorios o más>'
 export AXIS_BROKER_MASTER_KEY='<base64url de 32 bytes>'
 export AXIS_SERVICE_TOKENS_FILE=/etc/axis-enrollment/tokens.json   # 0600; forma:
-#   {"node-b":{"auth_client_id":"...","auth_client_secret":"...",
-#              "policy":{"decision":"non_identity","include":[{"service_token":"node-b"}]}}}
+#   {"node-droidark":{"auth_client_id":"...","auth_client_secret":"...",
+#              "policy":{"decision":"non_identity","include":[{"service_token":"node-droidark"}]}}}
 python -m app.serve --cert cert.pem --key key.pem --host <IP-privada> --port 8443
 ```
 
