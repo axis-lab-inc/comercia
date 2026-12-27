@@ -11,7 +11,7 @@ Reglas al hacer cambios:
 - Cada actualización deja **una entrada nueva** en `docs/context/` con el siguiente número libre de 4 dígitos (cuenta también los de PR abiertos, ver `docs/context/README.md`) y el formato de `docs/context/README.md`. Nunca edites entradas anteriores; si algo cambió, la entrada nueva lo dice.
 - Si la actualización cambia el concepto, actualiza también `docs/whitepaper.md` y menciónalo en la entrada.
 - Idioma del proyecto: español.
-- Todavía no hay código: la etapa actual es de análisis y diseño. No escribas código sin que el usuario lo pida.
+- El código es solo de pruebas y prototipos (`math-engine/`, `network-pilot/`): la etapa actual es de análisis y diseño. No escribas código sin que el usuario lo pida.
 
 ## Sincronización y comunicación obligatoria entre sesiones
 

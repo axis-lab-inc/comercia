@@ -2,7 +2,7 @@
 
 Código del motor matemático y de sus herramientas de depuración. El marco matemático, el protocolo de benchmark y el contrato de corridas están en [`docs/math-context/README.md`](../docs/math-context/README.md). Los issues de esta carpeta usan la categoría `MATH_ENGINE` (ver «Catálogo de issues» en [`CLAUDE.md`](../CLAUDE.md)).
 
-> Estado: estructura inicial. Solo el depurador (`debugger/`) tiene código: frontend y API con datos sintéticos. Todavía no hay solver ni resultados de benchmark.
+> Estado: estructura inicial. Tienen código el depurador (`debugger/`: frontend y API con datos sintéticos) y un mock de la puja (`core/python/`). Todavía no hay solver ni resultados de benchmark.
 
 ## Estructura
 

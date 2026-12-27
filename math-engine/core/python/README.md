@@ -1,3 +1,44 @@
 # Implementación en Python
 
-Todavía no hay código. Ver [`../README.md`](../README.md).
+Por ahora contiene un **mock de la puja** (`puja/`, issue [#31](https://github.com/axis-lab-inc/comercia/issues/31)). Sirve para probar las reglas con rondas pequeñas y datos inventados. No es el motor definitivo: no calcula rutas ni pagos, y prueba todas las combinaciones, así que admite hasta 5 actores por lado.
+
+## Cómo ejecutarlo
+
+Solo necesita Python 3.11 o superior; no hay nada que instalar. Desde la raíz del repositorio:
+
+```bash
+cd math-engine/core/python
+
+# Resolver la ronda de ejemplo (la de docs/maquina-de-estados.md)
+python3 -m puja resolver puja/ejemplos/ronda.json
+
+# Medir qué pasa si un comprador declara menos de lo que pagaría
+python3 -m puja simular
+
+# Otras opciones
+python3 -m puja resolver puja/ejemplos/ronda.json --json
+python3 -m puja simular --reparto 30/40/20/10 --rondas 2000 --semilla 7
+
+# Pruebas
+python3 -m unittest
+```
+
+En Windows, usa `python` en lugar de `python3`.
+
+Para probar tu propia ronda, copia `puja/ejemplos/ronda.json` y cambia los montos. Van **en centavos** (1400000 = 14,000 MXN), y los porcentajes, en puntos base (3500 = 35%).
+
+## Archivos
+
+| Archivo | Qué hace |
+| --- | --- |
+| `puja/motor.py` | Valida la ronda, elige la asignación ganadora y reparte el excedente |
+| `puja/simulacion.py` | Genera rondas inventadas y mide la rebaja del máximo |
+| `puja/__main__.py` | Línea de comandos |
+| `tests/test_puja.py` | Pruebas |
+
+## Lo que supone
+
+- Cada comprador compra un lote a un vendedor con un transportista, y cada uno participa en una sola venta.
+- Los montos se generan al azar de manera uniforme. Los resultados comparan reglas; **no predicen precios ni ingresos**.
+- Vendedores y transportistas declaran sus montos reales.
+- Falta el desempate por antigüedad, porque la entrada no trae fechas.

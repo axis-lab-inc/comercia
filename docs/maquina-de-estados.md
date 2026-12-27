@@ -215,12 +215,13 @@ El estado actual siempre se puede reconstruir leyendo los eventos en orden. Si n
 - Se cumplen calidad, ubicación y ventanas de tiempo.
 - El comprador no paga más de su máximo; el vendedor no recibe menos que su piso más su costo de procesar, y el transportista, no menos que su cotización.
 
-**Desempate, en este orden** (la segunda regla está decidida; las demás son propuesta):
+**Desempate, en este orden** (la tercera regla está decidida; las demás son propuesta):
 
 1. mayor excedente total;
-2. mayor excedente de la combinación menos favorecida, para repartir mejor;
-3. las operaciones publicadas primero;
-4. el identificador menor.
+2. más ventas (propuesta, entrada 0055);
+3. mayor excedente de la combinación menos favorecida, para repartir mejor;
+4. las operaciones publicadas primero;
+5. el identificador menor.
 
 Los excedentes se comparan con números exactos, **antes** de redondear a centavos. Si se redondea primero, un centavo podría decidir un empate.
 
@@ -244,7 +245,7 @@ Excedente de cada combinación; la negativa no es viable:
 Hay un empate en el primer lugar, con un excedente total de 6,100:
 
 - C1 con V1 y T1, más C2 con V2 y T2: la menos favorecida tiene 2,300.
-- **C1 con V2 y T2, más C2 con V1 y T1:** la menos favorecida tiene 2,800. **Gana esta** por la segunda regla.
+- **C1 con V2 y T2, más C2 con V1 y T1:** la menos favorecida tiene 2,800. **Gana esta** por la tercera regla.
 
 | Operación | Paga el comprador | Recibe el vendedor | Recibe el transportista | Recibe ComercIA |
 | --- | ---: | ---: | ---: | ---: |
@@ -261,7 +262,7 @@ V3 no vende en esta ronda: tiene combinaciones viables, pero con su piso dejan m
 
 SHA-256 de esa línea en UTF-8: `f2071f5dd75ed1644abba90ef7eb7ab735ba181c79cfdaea7bf4e0cf50e73cc5`.
 
-**Un riesgo que hay que simular.** Como el comprador recibe parte del excedente, declarar un máximo más bajo que el real puede salirle más barato. A cambio, arriesga perder la compra. No se declara definitivo este mecanismo hasta medir cuánto se puede manipular.
+**Un riesgo que hay que simular.** Como el comprador recibe parte del excedente, declarar un máximo más bajo que el real puede salirle más barato. A cambio, arriesga perder la compra. Una primera simulación con datos inventados lo confirma: al comprador le conviene rebajar entre 5% y 10%, y si todos rebajan 10% se cierra cerca de una cuarta parte menos de ventas (entrada 0055, [issue #31](https://github.com/axis-lab-inc/comercia/issues/31)). No se declara definitivo este mecanismo hasta corregirlo.
 
 ## Qué debe cumplirse siempre
 
