@@ -12,3 +12,4 @@ Para el contexto del producto, decisiones y registro secuencial, consulta:
 - [Flujo de negocio](context-flujo-negocio/README.md)
 - [Arquitectura de la aplicación](architecture.md)
 - [Registro de contexto](context/)
+- [Base de datos de la aplicación](base-de-datos.md)
