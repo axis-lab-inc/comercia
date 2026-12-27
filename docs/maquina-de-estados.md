@@ -281,6 +281,8 @@ Estas reglas serán las pruebas cuando haya código:
 
 ## Pendientes
 
+Las preguntas para el proveedor de pagos, y qué depende de cada una, están en [`preguntas-proveedor-pagos.md`](preguntas-proveedor-pagos.md).
+
 - [ ] Validar con el proveedor de pagos cuánto tiempo puede tener un pago autorizado sin cobrar. Si es menos que el viaje más las 48 horas, hay que cobrar antes y retener la liberación.
 - [ ] Validar con el proveedor el reembolso parcial y cuándo llega el dinero al productor.
 - [ ] Confirmar los plazos y reglas marcados como propuesta.
