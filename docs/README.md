@@ -9,5 +9,6 @@ El entorno ejecutable de depuración (React/TypeScript, FastAPI, Uvicorn y prueb
 Para el contexto del producto, decisiones y registro secuencial, consulta:
 
 - [Whitepaper](whitepaper.md)
+- [Máquina de estados de la operación](maquina-de-estados.md)
 - [Flujo de negocio](context-flujo-negocio/README.md)
 - [Registro de contexto](context/)
