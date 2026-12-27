@@ -14,7 +14,7 @@ Una **operación** es una compra de un comprador. Pasa por estados desde `BORRAD
 | Alguien cancela después de pagar | Antes de la recolección se devuelve el dinero. Si el transportista ya va en camino, **quien cancela paga el flete** | Decidido por Fozz (2026-12-26) |
 | El café llega mal o incompleto | El comprador tiene **48 horas** para reclamar con fotos; el dinero queda retenido mientras un operador decide | Decidido por Fozz (2026-12-26) |
 | Pago al productor | **El mismo día** si el comprador confirma que llegó bien; si no responde, a las 48 horas | Decidido por Fozz (2026-12-26) |
-| El vendedor cancela con el transporte en camino | Se le genera un cobro por el flete y no puede publicar más lotes hasta pagarlo | Decidido por Fozz (2026-12-26) |
+| El vendedor cancela con el transporte en camino | Se le genera un cobro por el flete y no puede publicar más lotes hasta pagarlo. Mientras tanto, **ComercIA le paga al transportista** con dinero propio, hasta un tope por operación | Decidido por Fozz (2026-12-26); falta fijar el tope |
 | Falta café al entregar | Responde el transportista si salió completo, y el vendedor si ya faltaba al recolectar | Decidido por Fozz (2026-12-26) |
 | Dos combinaciones empatan en la puja | Gana la que deja mejor a la menos favorecida | Decidido por Fozz (2026-12-26) |
 | Los demás plazos y detalles | Marcados como *propuesta* | Por validar en el piloto |
@@ -127,6 +127,11 @@ Los plazos son una regla versionada, no números fijos en el código. Cada opera
 - **«En camino»** es un hecho registrado: el transportista marca `salir_a_recolectar` y la pierna pasa a `EN_CAMINO`. Es un estado de la pierna, no de la operación.
 - **Si cancela el transportista,** el operador busca primero un reemplazo. La operación sigue en `CONFIRMADA` si lo encuentra sin costo extra para el comprador.
 - **Si cancela el vendedor,** el flete no puede salir del dinero del comprador ni de un saldo, porque ComercIA no guarda dinero. Se le genera un pago nuevo y no puede publicar otros lotes hasta cubrirlo (decidido, entrada 0050).
+- **El transportista no espera a que el vendedor pague.** ComercIA le paga el flete con dinero propio y después se lo cobra al vendedor (decidido, entrada 0051). Es una excepción, con estos límites:
+  - solo cuando cancela el vendedor y el transportista ya había marcado que iba en camino;
+  - hasta un tope por operación, por definir;
+  - nunca con dinero de otra operación o de otro usuario;
+  - cada caso queda registrado, con lo que se pagó y lo que se recuperó, para medir cuánto cuesta en el piloto.
 - La comisión de ComercIA se devuelve junto con el producto.
 
 ## Disputa
