@@ -1,7 +1,7 @@
 # Base de datos de la aplicación ComercIA
 
-> Borrador vivo. Última actualización: 2026-12-12 · Autor de la petición: Fozz.
-> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md) y [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md).
+> Borrador vivo. Última actualización: 2026-12-26 · Autor de la petición: Fozz.
+> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md) y [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md).
 > Parte de la arquitectura propuesta en el PR #13 (`docs/architecture.md`, entrada 0018) y de la máquina de estados del mercado B2B (PR #11 y #12, entradas 0016 y 0017, issue #10).
 
 ## Resumen
@@ -38,7 +38,7 @@ El documento termina con [el flujo inicial de punta a punta](#el-flujo-inicial-d
 | `identidad` | Identidad y organizaciones | Personas (solo su ID externo de autenticación), organizaciones, membresías, roles, ubicaciones |
 | `privado` | Identidad (datos personales) | Nombre, teléfono, correo, dirección y RFC. Separado para poder anonimizar exportaciones (LFPDPPP) |
 | `catalogo` | Catálogo y lotes | Productos, lotes, transformaciones |
-| `mercado` | Pedidos + puja y clearing | Operaciones, rondas, ofertas, asignaciones |
+| `mercado` | Pedidos + puja y clearing | Operaciones, rondas, ofertas, asignaciones con sus ventas y fletes |
 | `logistica` | Logística | Regiones, tramos, vehículos, cotizaciones de flete, envíos, piernas, evidencias |
 | `reglas` | Precios y reparto | Versiones de comisión, reparto, clearing y fiscal |
 | `pagos` | Pagos y liquidación | Pagos, avisos del proveedor, liquidaciones |
@@ -52,7 +52,7 @@ Regla de la arquitectura: ningún módulo lee las tablas de otro desde el códig
 
 ## Diagrama por esquema
 
-Vista general de las tablas principales agrupadas por esquema de Postgres (entrada 0020). En naranja, el centro del flujo: `operacion` y `asignacion`. Cada flecha sale de la tabla referida y llega a la que guarda la llave foránea; las punteadas son vínculos de negocio, no llaves.
+Vista general de las tablas principales agrupadas por esquema de Postgres (entradas 0020 y 0040). En naranja, el centro del flujo: `operacion`, `asignacion`, `venta` y `asignacion_flete`. Cada flecha sale de la tabla referida y llega a la que guarda la llave foránea; las punteadas son vínculos de negocio, no llaves.
 
 ![Base de datos de ComercIA por esquema](img/base-de-datos-esquemas.png)
 
@@ -87,7 +87,9 @@ flowchart LR
         operacion["<b>operacion</b><br/>id PK<br/>modalidad (PUJA / PRECIO_PUBLICADO)<br/>comprador_id FK · producto_id FK<br/>destino_ubicacion_id FK · ronda_id FK<br/>cantidad_g · precio_maximo_centavos_kg<br/>ventana_entrega · <b>estado</b>"]:::c
         ronda["<b>ronda</b><br/>id PK<br/>region_id FK<br/>abre_en · cierra_en · estado"]:::t
         oferta["<b>oferta</b> (sellada)<br/>id PK<br/>ronda_id FK · lote_id FK<br/>cantidad_g · precio_piso_centavos_kg"]:::t
-        asignacion["<b>asignacion</b><br/>id PK<br/>operacion_id FK · oferta_id FK<br/>cotizacion_id FK · corrida_motor_id FK<br/>b · a · t · q · τ · comision<br/>excedente S y su reparto<br/>regla_comision_id · regla_reparto_id"]:::c
+        asignacion["<b>asignacion</b><br/>id PK<br/>operacion_id FK · corrida_motor_id FK<br/>totales: b · a · t · q · τ<br/>precio final · comision<br/>excedente S y su reparto<br/>regla_comision_id · regla_reparto_id"]:::c
+        venta["<b>venta</b> (una por lote)<br/>id PK<br/>asignacion_id FK · lote_id FK<br/>oferta_id FK · vendedor_id FK<br/>cantidad_g · piso · excedente · comision"]:::c
+        asig_flete["<b>asignacion_flete</b><br/>id PK<br/>asignacion_id FK · cotizacion_id FK<br/>transportista_id FK<br/>flete · excedente"]:::c
     end
 
     subgraph logistica["logistica"]
@@ -96,14 +98,14 @@ flowchart LR
         vehiculo["<b>vehiculo</b><br/>transportista_id FK<br/>capacidad_g"]:::t
         cotizacion["<b>cotizacion_flete</b><br/>ronda_id FK · vehiculo_id FK<br/>transportista_id FK<br/>ventana · precio_centavos_kg"]:::t
         envio["<b>envio</b><br/>operacion_id FK<br/>estado"]:::t
-        pierna["<b>pierna</b><br/>envio_id FK · tramo_id FK<br/>transportista_id FK · cotizacion_id FK<br/>orden · estado"]:::t
+        pierna["<b>pierna</b><br/>envio_id FK · tramo_id FK<br/>asignacion_flete_id FK<br/>orden · estado"]:::t
         evidencia["<b>evidencia</b><br/>pierna_id FK<br/>tipo · foto · peso · punto<br/>clave_idempotencia"]:::t
     end
 
     subgraph pagos["pagos y fiscal"]
         pago["<b>pago</b><br/>operacion_id FK<br/>tipo (PRODUCTO / FLETE)<br/>beneficiario_id FK<br/>monto_centavos · comision<br/>referencia_proveedor · estado"]:::t
         aviso["<b>aviso_proveedor</b><br/>pago_id FK<br/>evento_proveedor_id (único)<br/>cuerpo jsonb"]:::t
-        liquidacion["<b>liquidacion</b><br/>pago_id FK · beneficiario_id FK<br/>asignacion_id FK<br/>bruto · retenciones · neto"]:::t
+        liquidacion["<b>liquidacion</b><br/>pago_id FK · beneficiario_id FK<br/>venta_id FK · asignacion_flete_id FK<br/>bruto · retenciones · neto"]:::t
         retencion["<b>fiscal.retencion</b><br/>liquidacion_id FK<br/>ISR / IVA · tasa · cfdi_uuid"]:::t
     end
 
@@ -140,8 +142,12 @@ flowchart LR
     ronda --> corrida
 
     operacion --> asignacion
-    oferta --> asignacion
-    cotizacion --> asignacion
+    asignacion --> venta
+    asignacion --> asig_flete
+    oferta --> venta
+    lote --> venta
+    cotizacion --> asig_flete
+    asig_flete --> pierna
     corrida --> asignacion
     regla --> asignacion
 
@@ -150,7 +156,8 @@ flowchart LR
 
     operacion --> pago --> aviso
     pago --> liquidacion --> retencion
-    asignacion --> liquidacion
+    venta --> liquidacion
+    asig_flete --> liquidacion
 
     transicion --> evento
     operacion -. "cada cambio de estado" .-> evento
@@ -185,8 +192,13 @@ erDiagram
 
     RONDA ||--o{ ASIGNACION : "resuelve"
     OPERACION ||--o{ ASIGNACION : "queda en"
-    OFERTA ||--o{ ASIGNACION : "surte"
-    COTIZACION_FLETE ||--o{ ASIGNACION : "transporta"
+    ASIGNACION ||--|{ VENTA : "se surte con"
+    OFERTA |o--o{ VENTA : "surte"
+    LOTE ||--o{ VENTA : "sale de"
+    ASIGNACION ||--|{ ASIGNACION_FLETE : "se transporta con"
+    COTIZACION_FLETE ||--o{ ASIGNACION_FLETE : "cotiza"
+    ASIGNACION_FLETE ||--o{ PIERNA : "cubre"
+    VENTA }|--o{ PIERNA : "viaja en (pierna_venta)"
     REGLA_VERSION ||--o{ ASIGNACION : "usa"
     CORRIDA_MOTOR ||--o{ ASIGNACION : "propone"
     RONDA ||--o{ CORRIDA_MOTOR : "envia"
@@ -247,7 +259,8 @@ Permisos: el usuario de base que usa la API para exportaciones y métricas no ti
 | `vehiculo` | `id`, `transportista_id` → `organizacion`, `tipo`, `capacidad_g`, `placas`, `activo` | |
 | `cotizacion_flete` | `id`, `ronda_id` → `mercado.ronda` (nulo si es tarifa publicada), `transportista_id`, `vehiculo_id`, `origen_region_id`, `destino_region_id`, `ventana tstzrange`, `capacidad_g`, `precio_centavos_kg`, `minimo_centavos`, `estado` (`ENVIADA`, `ASIGNADA`, `NO_ASIGNADA`, `RETIRADA`) | La q_k del whitepaper: remuneración mínima del transportista |
 | `envio` | `id`, `operacion_id` UNIQUE → `mercado.operacion`, `estado` | Cómo llega la operación al comprador |
-| `pierna` | `id`, `envio_id`, `orden` (1, 2, 3), `tramo_id`, `transportista_id`, `cotizacion_id`, `ruta_id` (nulo en el piloto), `estado` (`PENDIENTE`, `ASIGNADA`, `RECOLECTADA`, `EN_TRANSITO`, `ENTREGADA`, `FALLIDA`), `guia_paqueteria` | Red de dos niveles: recolección local, troncal y reparto |
+| `pierna` | `id`, `envio_id`, `orden` (1, 2, 3), `tramo_id`, `asignacion_flete_id` → `mercado.asignacion_flete`, `ruta_id` (nulo en el piloto), `estado` (`PENDIENTE`, `ASIGNADA`, `RECOLECTADA`, `EN_TRANSITO`, `ENTREGADA`, `FALLIDA`), `guia_paqueteria` | Red de dos niveles: recolección local, troncal y reparto. El transportista sale de `asignacion_flete`. Dos piernas pueden tener el mismo `orden` si son recolecciones en paralelo |
+| `pierna_venta` | `pierna_id`, `venta_id` → `mercado.venta`, `cantidad_g` | PK compuesta. Qué lotes viajan en cada pierna |
 | `evidencia` | `id`, `pierna_id`, `tipo` (`RECOLECCION`, `ENTREGA`, `INCIDENCIA`), `archivo_url`, `archivo_sha256`, `peso_g`, `punto geography(Point)`, `capturada_en`, `clave_idempotencia UNIQUE` | Foto, peso y ubicación. La clave evita duplicados cuando el teléfono reintenta sin señal |
 
 La tabla de rutas del motor (`logistica.ruta` y `ruta_parada`) se agrega cuando se conceptualice el paso 6 del flujo (consolidación y ruteo). En el flujo inicial, una pierna tiene un transportista y una cotización.
@@ -259,7 +272,9 @@ La tabla de rutas del motor (`logistica.ruta` y `ruta_parada`) se agrega cuando 
 | `operacion` | `id`, `folio` (legible, `OP-2026-000123`), `modalidad` (`PUJA`, `PRECIO_PUBLICADO`), `comprador_id` → `organizacion`, `producto_id`, `cantidad_g`, `calidad_minima jsonb`, `destino_ubicacion_id`, `ventana_entrega tstzrange`, `precio_maximo_centavos_kg` (la b_j del whitepaper; en `PRECIO_PUBLICADO` es el precio publicado), `ronda_id` (nulo hasta entrar a una), `estado`, `expira_en` | La unidad que recorre la máquina de estados. B2B puja; el consumidor final compra a precio publicado (entrada 0017) |
 | `ronda` | `id`, `region_id`, `abre_en`, `cierra_en`, `estado` (`ABIERTA`, `CERRADA`, `EN_CLEARING`, `RESUELTA`, `DESIERTA`), `regla_clearing_id` → `reglas.regla_version` | Puja sellada por ronda (whitepaper, «Mercado B2B») |
 | `oferta` | `id`, `ronda_id`, `lote_id`, `cantidad_g`, `precio_piso_centavos_kg` (la a_i), `estado` (`ENVIADA`, `ASIGNADA`, `NO_ASIGNADA`, `RETIRADA`), `enviada_en` | Sellada: la API no la muestra a nadie más hasta `ronda.cierra_en` |
-| `asignacion` | `id`, `ronda_id`, `operacion_id`, `oferta_id`, `cotizacion_id`, `transformador_id` (nulo), `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los montos de la combinación en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t), `flete_centavos` (q), `tasa_comision_pb` (τ), `comision_centavos`, `excedente_centavos` (S), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_comision_id`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing con toda la cuenta guardada, para explicar cada pago. `CHECK` de viabilidad: `venta − comision >= piso + transformacion + flete`. Índice único parcial: una sola asignación `ACEPTADA` por operación |
+| `asignacion` | `id`, `ronda_id` (nulo a precio publicado), `operacion_id`, `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los **totales** en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t), `flete_centavos` (q), `tasa_comision_pb` (τ), `precio_final_centavos` (lo que paga el comprador), `comision_centavos`, `excedente_centavos` (S), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_comision_id`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing para una operación, con toda la cuenta. `CHECK` de cuadre: `precio_final = piso + transformacion + flete + excedente_productor + excedente_transportista + comision` y `precio_final = venta − excedente_comprador`, con partes no negativas. Índice único parcial: una sola asignación `ACEPTADA` por operación |
+| `venta` | `id`, `asignacion_id`, `lote_id` → `catalogo.lote`, `oferta_id` (nulo a precio publicado), `vendedor_id` → `organizacion`, `transformador_id` (nulo), `cantidad_g`, `piso_centavos`, `transformacion_centavos`, `excedente_centavos`, `comision_centavos` | Un lote que surte la operación, con un solo vendedor. Varias filas = varias cooperativas. `UNIQUE (asignacion_id, lote_id)`. El excedente y la comisión se prorratean por cantidad; los centavos sobrantes van a la primera venta por `id` |
+| `asignacion_flete` | `id`, `asignacion_id`, `cotizacion_id` → `logistica.cotizacion_flete`, `transportista_id` → `organizacion`, `flete_centavos`, `excedente_centavos` | Lo que cobra cada transportista. Varias filas = varios transportistas. `UNIQUE (asignacion_id, cotizacion_id)`. El excedente se prorratea por flete, con la misma regla de centavos |
 
 ### `reglas`
 
@@ -273,9 +288,9 @@ Ejemplos de `parametros`: comisión `{"tasa_pb": {"COMPRADOR_VOLUMEN": 1000, "CO
 
 | Tabla | Columnas | Notas |
 | --- | --- | --- |
-| `pago` | `id`, `operacion_id`, `tipo` (`PRODUCTO`, `FLETE`), `pagador_id`, `beneficiario_id` → `organizacion`, `monto_centavos`, `comision_plataforma_centavos`, `medio` (`TARJETA`, `PAYPAL`, `DIMO`), `proveedor`, `referencia_proveedor` UNIQUE, `estado` (`CREADO`, `AUTORIZADO`, `CAPTURADO`, `LIBERADO`, `REEMBOLSADO`, `FALLIDO`), `clave_idempotencia UNIQUE` | Un pago, un beneficiario (split 1:1 de Mercado Pago, ver arquitectura). Dos pagos por operación: producto y flete |
+| `pago` | `id`, `operacion_id`, `tipo` (`PRODUCTO`, `FLETE`), `pagador_id`, `beneficiario_id` → `organizacion`, `monto_centavos`, `comision_plataforma_centavos`, `medio` (`TARJETA`, `PAYPAL`, `DIMO`), `proveedor`, `referencia_proveedor` UNIQUE, `estado` (`CREADO`, `AUTORIZADO`, `CAPTURADO`, `LIBERADO`, `REEMBOLSADO`, `FALLIDO`), `clave_idempotencia UNIQUE` | Un pago, un beneficiario (split 1:1 de Mercado Pago, ver arquitectura). Por operación hay un pago `PRODUCTO` por vendedor y uno `FLETE` por transportista. La comisión se retiene solo en los de producto |
 | `aviso_proveedor` | `id`, `proveedor`, `evento_proveedor_id` UNIQUE, `pago_id`, `tipo`, `cuerpo jsonb`, `recibido_en`, `procesado_en` | Cada webhook tal como llegó. El `UNIQUE` hace idempotente el reintento del proveedor. Nada se da por pagado sin aviso |
-| `liquidacion` | `id`, `pago_id`, `beneficiario_id`, `concepto` (`VENTA`, `FLETE`, `COMISION`), `bruto_centavos`, `retencion_isr_centavos`, `retencion_iva_centavos`, `neto_centavos`, `asignacion_id`, `regla_fiscal_id`, `liquidada_en` | Lo que recibe cada parte y por qué. Inmutable: una corrección es otra fila con signo contrario |
+| `liquidacion` | `id`, `pago_id`, `beneficiario_id`, `concepto` (`VENTA`, `FLETE`, `COMISION`), `bruto_centavos`, `retencion_isr_centavos`, `retencion_iva_centavos`, `neto_centavos`, `venta_id` o `asignacion_flete_id` (según el concepto), `regla_fiscal_id`, `liquidada_en` | Lo que recibe cada parte y por qué. Inmutable: una corrección es otra fila con signo contrario |
 
 ### `fiscal`
 
@@ -346,16 +361,16 @@ stateDiagram-v2
 | `EN_PUJA` | `CLEARING` | `cerrar_ronda` | Sistema | Se crea `motor.corrida_motor` con el problema |
 | `CLEARING` | `RESERVADA` | `aceptar_asignacion` | Sistema u operador | Asignación `ACEPTADA`; sube `lote.cantidad_reservada_g`; se crean `envio` y sus `pierna` |
 | `CLEARING` | `ABIERTA` | `declarar_sin_combinacion` | Sistema | Espera la siguiente ronda |
-| `RESERVADA` | `CONFIRMADA` | `confirmar_pago` | Sistema (aviso del proveedor) | Ambos pagos en `AUTORIZADO` |
-| `CONFIRMADA` | `EN_TRANSITO` | `recolectar` | Transportista | Primera pierna `RECOLECTADA` con evidencia |
-| `EN_TRANSITO` | `ENTREGADA` | `entregar` | Transportista | Última pierna `ENTREGADA` con evidencia |
+| `RESERVADA` | `CONFIRMADA` | `confirmar_pago` | Sistema (aviso del proveedor) | Todos los pagos de la operación en `AUTORIZADO`. Si uno falla, se cancelan los demás y la operación sigue en `RESERVADA` hasta pagar o expirar |
+| `CONFIRMADA` | `EN_TRANSITO` | `recolectar` | Transportista | La primera pierna que se recolecta, con evidencia |
+| `EN_TRANSITO` | `ENTREGADA` | `entregar` | Transportista | Todas las piernas `ENTREGADA`, la última con evidencia |
 | `ENTREGADA` | `LIQUIDADA` | `liquidar` | Sistema | Pagos `LIBERADO`; filas de `liquidacion` y `retencion` |
 | `ABIERTA`, `RESERVADA` | `EXPIRADA` | `expirar` | Sistema | En `RESERVADA` se libera el inventario |
 | `BORRADOR`, `ABIERTA`, `RESERVADA` | `CANCELADA` | `cancelar` | Comprador u operador | Libera inventario; reembolso si hubo cobro |
 | `CONFIRMADA`, `EN_TRANSITO`, `ENTREGADA` | `EN_DISPUTA` | `abrir_disputa` | Comprador, vendedor u operador | Fondos retenidos |
 | `EN_DISPUTA` | `LIQUIDADA` o `CANCELADA` | `resolver_disputa` | Operador | Motivo obligatorio |
 
-**Alineación con la arquitectura (PR #13).** La arquitectura proponía estados en minúsculas para la orden (`pagada`, `asignada`, `recolectada`…) y decía que se alinearían con la máquina B2B. Esta propuesta los reemplaza por los de la operación: `pagada` es `CONFIRMADA`; `asignada` y `recolectada` pasan a ser estados de la **pierna**, no de la operación; `reembolsada` es `CANCELADA` con un pago `REEMBOLSADO`.
+**Alineación con la arquitectura (PR #13).** La arquitectura proponía estados en minúsculas para la orden (`pagada`, `asignada`, `recolectada`…) y decía que se alinearían con la máquina B2B. Se reemplazaron por los de la operación (entrada 0039): `pagada` es `CONFIRMADA`; `asignada` y `recolectada` pasan a ser estados de la **pierna**, no de la operación; `reembolsada` es `CANCELADA` con un pago `REEMBOLSADO`.
 
 ## El flujo inicial de punta a punta
 
@@ -370,7 +385,9 @@ Datos de partida:
 - Comisión para compradores de volumen: 10% (τ = 1000 pb). Comisión = 1,400 MXN.
 - Reparto del excedente (hipótesis): 50% productor, 30% comprador, 20% transportista.
 
-Viabilidad: (1 − 0.10) × 14,000 = 12,600 ≥ 9,000 + 0 + 1,200 = 10,200. Sí. Excedente S = 2,400 MXN.
+Viabilidad: (1 − 0.10) × 14,000 = 12,600 ≥ 9,000 + 0 + 1,200 = 10,200. Sí.
+
+La comisión se cobra sobre lo que la cafetería paga de verdad, no sobre su máximo (entrada 0038). Por eso el excedente es S = (12,600 − 10,200) / (1 − 0.10 × 0.30) = 2,474.22 MXN. El descuento, la comisión y la parte del transportista se redondean hacia abajo al centavo; el productor recibe el resto.
 
 | # | Paso del flujo | Qué hace la app | Filas que se escriben | Estado |
 | --- | --- | --- | --- | --- |
@@ -382,7 +399,7 @@ Viabilidad: (1 − 0.10) × 14,000 = 12,600 ≥ 9,000 + 0 + 1,200 = 10,200. Sí.
 | 4a | Abre la ronda | El sistema abre la ronda de la región | `mercado.ronda` (`ABIERTA`); la operación se liga a la ronda | `EN_PUJA` |
 | 4b | Ofertas selladas | La cooperativa ofrece su lote; el transportista cotiza | `mercado.oferta`; `logistica.cotizacion_flete` | |
 | 4c | Clearing | Cierra la ronda; se arma el problema y se manda al motor (o el operador lo resuelve a mano) | `motor.corrida_motor` con `problema` y su hash | `CLEARING` |
-| 4d | Asignación | El motor devuelve la combinación; la app la verifica y la acepta | `mercado.asignacion` (`ACEPTADA`) con toda la cuenta (tabla de abajo); `lote.cantidad_reservada_g` = 100,000; `logistica.envio` y dos `pierna` (local y troncal) | `RESERVADA` |
+| 4d | Asignación | El motor devuelve la combinación; la app la verifica y la acepta | `mercado.asignacion` (`ACEPTADA`) con toda la cuenta (tabla de abajo), una `venta` y una `asignacion_flete`; `lote.cantidad_reservada_g` = 100,000; `logistica.envio` y dos `pierna` (local y troncal) | `RESERVADA` |
 | 8a | Cobro | La cafetería paga en el checkout: dos pagos | `pagos.pago` ×2 (`CREADO` → `AUTORIZADO`), `pagos.aviso_proveedor` por cada webhook | `CONFIRMADA` |
 | 7a | Recolección | El transportista recoge en la finca | `logistica.evidencia` (foto, peso, ubicación); pierna 1 `RECOLECTADA` | `EN_TRANSITO` |
 | 7b | Entrega | Entrega en la cafetería | `evidencia` de entrega; pierna 2 `ENTREGADA` | `ENTREGADA` |
@@ -395,35 +412,38 @@ Cada fila de estado de la tabla deja además un `auditoria.evento` y, si alguien
 
 | Concepto | MXN | Centavos |
 | --- | ---: | ---: |
-| Venta al precio máximo (b) | 14,000 | 1,400,000 |
-| Comisión ComercIA (10% de b) | 1,400 | 140,000 |
-| Piso del productor (a) | 9,000 | 900,000 |
-| Flete (q) | 1,200 | 120,000 |
-| Excedente S | 2,400 | 240,000 |
-| Parte del productor (50%) | 1,200 | 120,000 |
-| Parte del comprador (30%, descuento) | 720 | 72,000 |
-| Parte del transportista (20%) | 480 | 48,000 |
+| Venta al precio máximo (b) | 14,000.00 | 1,400,000 |
+| Precio final (b menos la parte del comprador) | 13,257.74 | 1,325,774 |
+| Comisión ComercIA (10% del precio final) | 1,325.77 | 132,577 |
+| Piso del productor (a) | 9,000.00 | 900,000 |
+| Flete (q) | 1,200.00 | 120,000 |
+| Excedente repartido (suma de las tres partes) | 2,474.23 | 247,423 |
+| Parte del productor (50%, más el centavo de redondeo) | 1,237.13 | 123,713 |
+| Parte del comprador (30%, descuento) | 742.26 | 74,226 |
+| Parte del transportista (20%) | 494.84 | 49,484 |
 
 **Lo que paga y recibe cada quien:**
 
 | Actor | Cálculo | MXN |
 | --- | --- | ---: |
-| Cafetería paga | 14,000 − 720 | 13,280 |
-| Cooperativa recibe (antes de retenciones) | 9,000 + 1,200 | 10,200 (102 MXN/kg, 1.7 veces lo del intermediario) |
-| Transportista recibe (antes de retenciones) | 1,200 + 480 | 1,680 |
-| ComercIA retiene | comisión | 1,400 |
-| Comprobación | 10,200 + 1,680 + 1,400 | 13,280 |
+| Cafetería paga | 14,000 − 742.26 | 13,257.74 |
+| Cooperativa recibe (antes de retenciones) | 9,000 + 1,237.13 | 10,237.13 (102.37 MXN/kg, 1.7 veces lo del intermediario) |
+| Transportista recibe (antes de retenciones) | 1,200 + 494.84 | 1,694.84 |
+| ComercIA retiene | 10% de 13,257.74 | 1,325.77 |
+| Comprobación | 10,237.13 + 1,694.84 + 1,325.77 | 13,257.74 |
 
 **Los dos pagos del checkout** (split 1:1, ver arquitectura):
 
 | Pago | Monto | Beneficiario | Comisión retenida por ComercIA |
 | --- | ---: | --- | ---: |
-| `PRODUCTO` | 11,600 | Cooperativa (10,200) | 1,400 |
-| `FLETE` | 1,680 | Transportista (1,680) | 0 |
+| `PRODUCTO` | 11,562.90 | Cooperativa (10,237.13) | 1,325.77 |
+| `FLETE` | 1,694.84 | Transportista (1,694.84) | 0 |
 
 Las retenciones de ISR e IVA se calculan sobre la parte de cada beneficiario con la regla `FISCAL` vigente y se restan en `liquidacion.neto_centavos`; las tasas están pendientes de validar con un contador.
 
-**Consumidor final (precio publicado).** El mismo flujo sin los pasos 4a a 4c: el consumidor elige un paquete, la app calcula el precio con la regla vigente, crea la operación en `BORRADOR` y con `comprar` la pasa directo a `RESERVADA` con su asignación. El flete es una guía de paquetería en una sola pierna.
+**Consumidor final (precio publicado).** El mismo flujo sin los pasos 4a a 4c: el consumidor elige un paquete, la app calcula el precio con la regla vigente, crea la operación en `BORRADOR` y con `comprar` la pasa directo a `RESERVADA` con su asignación y su venta. El flete es una guía de paquetería en una sola pierna.
+
+**Varias cooperativas en una operación.** Si la cafetería pide 100 kg y ninguna cooperativa los tiene, el clearing puede surtirla con 60 kg de una y 40 kg de otra. Sigue habiendo una operación y una asignación `ACEPTADA`, con dos `venta`. Si un transportista recoge en ambas fincas y otro hace la ruta troncal, hay dos `asignacion_flete` y tres piernas: dos recolecciones con el mismo `orden` y la troncal. El checkout suma cuatro pagos: dos de producto y dos de flete. El piloto puede limitarse a una cooperativa con una regla, sin cambiar las tablas.
 
 ## Índices y restricciones principales
 
@@ -433,6 +453,7 @@ Las retenciones de ISR e IVA se calculan sobre la parte de cada beneficiario con
 - `auditoria.evento (maquina, agregado_id, ocurrido_en)` para reconstruir la historia de cualquier entidad.
 - Únicos: `pagos.pago.referencia_proveedor`, `pagos.aviso_proveedor.evento_proveedor_id`, toda `clave_idempotencia`, una asignación `ACEPTADA` por operación (índice parcial).
 - `CHECK` de montos y cantidades no negativos, de `cantidad_reservada_g <= cantidad_total_g` y de viabilidad en `asignacion`.
+- Los totales de `asignacion` deben ser la suma de sus `venta` y `asignacion_flete`, y `cantidad_g` la suma de sus ventas. Un `CHECK` no puede mirar otras tablas, así que lo valida un trigger de restricción diferido al cierre de la transacción.
 - Exclusión opcional para que un vehículo no tenga dos cotizaciones con ventanas traslapadas en la misma ronda (`EXCLUDE USING gist (vehiculo_id WITH =, ventana WITH &&)`).
 
 ## Seguridad en la base
@@ -445,7 +466,7 @@ Las retenciones de ISR e IVA se calculan sobre la parte de cada beneficiario con
 
 **Sí se puede usar Flyway con Python.** Flyway no se mete en el código de la aplicación: es una herramienta aparte (CLI o imagen de Docker `flyway/flyway`) que aplica archivos SQL numerados a la base y lleva el registro en la tabla `flyway_schema_history`. Le da igual que la API esté en Python, Java o cualquier otro lenguaje. La edición Community es gratuita y de código abierto ([repositorio de Flyway](https://github.com/flyway/flyway)).
 
-**Propuesta: Flyway en lugar de Alembic** (la arquitectura del PR #13 decía Alembic). Encaja con la forma de trabajar del proyecto: igual que las entradas de `docs/context/`, una migración aplicada nunca se edita, cada cambio es un archivo nuevo numerado, y Flyway lo vigila con un checksum.
+**Decidido: Flyway en lugar de Alembic** (Fozz, 2026-12-26). Encaja con la forma de trabajar del proyecto: igual que las entradas de `docs/context/`, una migración aplicada nunca se edita, cada cambio es un archivo nuevo numerado, y Flyway lo vigila con un checksum.
 
 | | Flyway | Alembic |
 | --- | --- | --- |
@@ -483,7 +504,8 @@ Reglas: `V<NNN>__<descripcion>.sql` en orden y sin huecos; nunca se edita una mi
 
 ## Pendientes
 
-- [ ] Fozz: confirmar Flyway en lugar de Alembic, los esquemas por módulo y la máquina de estados de la operación.
+- [x] Confirmado por Fozz (2026-12-26): Flyway, los esquemas por módulo y los estados de la operación.
+- [ ] Definir cómo se paga la transformación (t) cuando el tostador no es el vendedor: hoy `pago.tipo` solo contempla producto y flete.
 - [ ] Escribir las migraciones `V001` a `V011` cuando Fozz lo pida (todavía no hay código).
 - [ ] Definir con Octavio el formato de `motor.corrida_motor.problema` y `solucion` cuando se fusione la frontera con el contrato de corridas.
 - [ ] Tiempos de expiración de rondas, reservas y pagos (issue #10).
