@@ -14,6 +14,9 @@ Una **operación** es una compra de un comprador. Pasa por estados desde `BORRAD
 | Alguien cancela después de pagar | Antes de la recolección se devuelve el dinero. Si el transportista ya va en camino, **quien cancela paga el flete** | Decidido por Fozz (2026-12-26) |
 | El café llega mal o incompleto | El comprador tiene **48 horas** para reclamar con fotos; el dinero queda retenido mientras un operador decide | Decidido por Fozz (2026-12-26) |
 | Pago al productor | **El mismo día** si el comprador confirma que llegó bien; si no responde, a las 48 horas | Decidido por Fozz (2026-12-26) |
+| El vendedor cancela con el transporte en camino | Se le genera un cobro por el flete y no puede publicar más lotes hasta pagarlo | Decidido por Fozz (2026-12-26) |
+| Falta café al entregar | Responde el transportista si salió completo, y el vendedor si ya faltaba al recolectar | Decidido por Fozz (2026-12-26) |
+| Dos combinaciones empatan en la puja | Gana la que deja mejor a la menos favorecida | Decidido por Fozz (2026-12-26) |
 | Los demás plazos y detalles | Marcados como *propuesta* | Por validar en el piloto |
 
 ## Tres cosas que no se mezclan
@@ -123,20 +126,22 @@ Los plazos son una regla versionada, no números fijos en el código. Cada opera
 
 - **«En camino»** es un hecho registrado: el transportista marca `salir_a_recolectar` y la pierna pasa a `EN_CAMINO`. Es un estado de la pierna, no de la operación.
 - **Si cancela el transportista,** el operador busca primero un reemplazo. La operación sigue en `CONFIRMADA` si lo encuentra sin costo extra para el comprador.
-- **Si cancela el vendedor,** el flete no puede salir del dinero del comprador ni de un saldo, porque ComercIA no guarda dinero. Se le genera un pago nuevo y no puede publicar otros lotes hasta cubrirlo (propuesta).
+- **Si cancela el vendedor,** el flete no puede salir del dinero del comprador ni de un saldo, porque ComercIA no guarda dinero. Se le genera un pago nuevo y no puede publicar otros lotes hasta cubrirlo (decidido, entrada 0050).
 - La comisión de ComercIA se devuelve junto con el producto.
 
 ## Disputa
 
 El comprador reclama con motivo, fotos y, si falta café, el peso recibido. El operador compara con la evidencia de recolección y entrega.
 
-| Qué se encontró | Resolución | Quién lo asume (propuesta) |
+| Qué se encontró | Resolución | Quién lo asume |
 | --- | --- | --- |
 | Llegó como se acordó | A favor del vendedor | Nadie; se paga completo |
-| Faltan kilos y salió completo de origen | Ajuste | El transportista |
-| Faltan kilos desde la recolección | Ajuste | El vendedor |
-| Daño en el camino | Ajuste o reembolso | El transportista |
-| La calidad no es la publicada | Ajuste o reembolso | El vendedor |
+| Faltan kilos y salió completo de origen | Ajuste | El transportista (decidido) |
+| Faltan kilos desde la recolección | Ajuste | El vendedor (decidido) |
+| Daño en el camino | Ajuste o reembolso | El transportista (propuesta) |
+| La calidad no es la publicada | Ajuste o reembolso | El vendedor (propuesta) |
+
+Por eso **el peso de la recolección es obligatorio**: sin él no se puede saber dónde faltó el café.
 
 - Con varias cooperativas o transportistas, solo se retiene más tiempo el dinero de quienes están en el reclamo; a los demás se les paga (propuesta).
 - La decisión queda registrada con autor, motivo y monto. Cada parte ve por qué recibió lo que recibió.
@@ -205,7 +210,7 @@ El estado actual siempre se puede reconstruir leyendo los eventos en orden. Si n
 - Se cumplen calidad, ubicación y ventanas de tiempo.
 - El comprador no paga más de su máximo; el vendedor no recibe menos que su piso más su costo de procesar, y el transportista, no menos que su cotización.
 
-**Desempate, en este orden:**
+**Desempate, en este orden** (la segunda regla está decidida; las demás son propuesta):
 
 1. mayor excedente total;
 2. mayor excedente de la combinación menos favorecida, para repartir mejor;
