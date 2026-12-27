@@ -21,7 +21,8 @@ Decisiones de este borrador:
 | División del pago | Un pago por vendedor y uno por transportista, después de la asignación | Decidido por Fozz (2026-12-26); falta validarlo con el proveedor |
 | Canales | Web app instalable (PWA), pantallas de operador en React, avisos por WhatsApp | Decidido por Fozz (2026-12-26) |
 | Migraciones | Flyway (SQL versionado), en lugar de Alembic | Decidido por Fozz (2026-12-26) |
-| Comisión | Porcentaje de lo que el comprador paga de verdad | Decidido por Fozz (2026-12-26) |
+| Origen del café | En el piloto, solo café vendido por quien lo produjo o comprado antes en ComercIA | Decidido por Fozz (2026-12-26) |
+| Comisión | Porcentaje de lo que el comprador paga de verdad; en ventas encadenadas, solo sobre lo que aumentó el precio | Decidido por Fozz (2026-12-26) |
 | Optimización | Por lotes (cada noche o cada pocas horas), nunca en tiempo real al inicio | Decidido en el whitepaper |
 | Escala | Red de dos niveles y crecimiento por regiones | Decidido en el whitepaper |
 
@@ -104,7 +105,7 @@ Primera lista, por actor. Cada caso se vuelve uno o más issues cuando su paso d
 | Actor | Casos de uso |
 | --- | --- |
 | Productor o cooperativa | Registrarse con ayuda del operador; publicar lotes con calidad y precio piso; si procesa su café, registrar el pergamino usado, la merma y el costo; aceptar pedidos; marcar un lote listo para recolección; ver sus pagos y la explicación de cada monto |
-| Procesador | Comprar café verde o pergamino a productores en una operación; registrar el proceso (tueste, molido, empaque, merma y costo); vender el producto terminado en otra operación |
+| Procesador | Comprar café verde o pergamino a productores en una operación, siempre dentro de ComercIA en el piloto; registrar el proceso (tueste, molido, empaque, merma y costo); vender el producto terminado en otra operación |
 | Empacadora | Comprar café listo para empacar; registrar el empaque (merma y costo); vender el producto empacado en otra operación |
 | Cafetería | Buscar lotes por origen y calidad; comprar por volumen con ventana de entrega; repetir pedidos; descargar facturas |
 | Consumidor final | Comprar paquetes a precio publicado; pagar con DiMo, PayPal o tarjeta; seguir su envío; calificar |
@@ -302,7 +303,7 @@ Los eventos del envío se guardan desde el principio con un esquema estable (tip
 **Decidido para el piloto (2026-12-26), a validar con el proveedor:**
 
 - **Una venta, un vendedor.** El vendedor es quien entrega el producto (el productor o la cooperativa, o un procesador o una empacadora que ya compró el café). Una operación puede juntar ventas de varias cooperativas, cada una con su pago; el piloto puede limitarse a una. Cuando un procesador le compra el grano al productor, esa es otra operación dentro de la red, anterior y con su propio pago; ahí se aplica el piso de 1.5 veces.
-- **Varios pagos en el mismo checkout:** uno por vendedor (producto) y uno por transportista (flete). Cada uno es un split 1:1. La comisión de ComercIA se retiene de los pagos de producto. Con un vendedor y un transportista son dos pagos.
+- **Varios pagos en el mismo checkout:** uno por vendedor (producto) y uno por transportista (flete). Cada uno es un split 1:1. La comisión de ComercIA se retiene de los pagos de producto; si el vendedor compró antes ese café en ComercIA, se calcula solo sobre lo que aumentó el precio. Con un vendedor y un transportista son dos pagos.
 - **Todos o ninguno:** la operación solo se confirma cuando todos los pagos están autorizados; si uno falla, se cancelan los demás. Hay que validar con el proveedor cuántos cargos admite un checkout sin que el comprador repita sus datos.
 - **Fondos retenidos hasta la entrega**, si el proveedor lo permite, para poder reembolsar sin que ComercIA guarde el dinero.
 - **Alternativa a validar:** que el vendedor pague el flete y lo incluya en su precio. Es más simple para el comprador, pero quita a ComercIA el control del pago al transportista.
