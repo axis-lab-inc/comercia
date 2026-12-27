@@ -39,7 +39,7 @@ Esto se hace una sola vez en el panel de `Axis- Lab`. Los scripts no lo hacen.
 
 ## Enrolar
 
-1. El administrador genera en el broker la solicitud del nodo. Le entrega dos cosas por canales distintos:
+1. El administrador genera en el broker la solicitud del nodo. Le entrega dos cosas por canales distintos (y, si la URL del broker está detrás de Cloudflare Access, también la llave de Access por un canal privado, en el formato `KEY=VALUE` que se muestra más abajo, en «Llave de Cloudflare Access»):
    - el `enrollment_id`, que es público;
    - las **seis palabras**, que son de un solo uso, caducan pronto y se dan en persona o por un canal cifrado. Nunca van en un PR ni en un comentario.
 2. En el nodo, copia la configuración pública y ajústala:
@@ -132,6 +132,8 @@ Los valores pueden tener mayúsculas, dígitos y símbolos. Se normalizan con NF
    CF_ACCESS_CLIENT_ID=<…>.access
    CF_ACCESS_CLIENT_SECRET=<…>
    ```
+
+   El administrador la entrega ya así, en `KEY=VALUE`. Si te llega como `Client ID : …` / `Client secret : …`, conviértela en el nodo con un editor: cambia cada etiqueta por su clave y `=`, sin alterar el valor. Con otra forma, el cliente se detiene con «el archivo de Access necesita CF_ACCESS_CLIENT_ID y CF_ACCESS_CLIENT_SECRET». Guarda el archivo fuera del repositorio.
 
    Protégelo con `chmod 600` en Linux, o en Windows con `icacls <archivo> /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"`. Pásalo con `--access-file`, `-AccessFile` o `AXIS_ACCESS_FILE`. Los valores nunca van en argumentos, logs ni en el PR.
 
