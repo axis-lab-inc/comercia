@@ -16,22 +16,22 @@ El concepto del producto vive en el [whitepaper](../whitepaper.md); el motor mat
 
 ## Actores
 
-Los actores económicos principales son comprador, productor, transportista y ComercIA. Cooperativa, centro de acopio, beneficio o tostador y proveedor de pagos son actores de servicio opcionales. Fuente: whitepaper, secciones «Caso de arranque: café», «Comisión de ComercIA» y «Mercado B2B y máquina de estados».
+Los actores económicos principales son comprador, productor, transportista y ComercIA. Cooperativa, centro de acopio y proveedor de pagos son actores de servicio opcionales. El **procesador** compra el grano, hace todo el proceso (tostado, molido, empaque) y vende el producto terminado: es comprador en una operación y vendedor en la siguiente. La **empacadora**, si la hay, funciona igual: compra el café ya listo para empacar, lo empaca y lo vende. No hay un actor que solo tueste. Fuente: whitepaper, secciones «Caso de arranque: café», «Comisión de ComercIA» y «Mercado B2B y máquina de estados».
 
 ## Mercado B2B y máquina de estados
 
 La negociación no se trata como trading financiero. Es un mercado restringido donde:
 
-- el comprador declara demanda y precio máximo;
-- el productor declara oferta y precio piso;
+- el comprador de volumen declara demanda y precio máximo (el consumidor final compra a precio publicado, sin puja);
+- el productor declara oferta y precio piso, que no baja de 1.5 veces lo que le pagaría el intermediario;
 - el transportista declara capacidad, ruta y cotización;
-- ComercIA valida restricciones, ejecuta el clearing y aplica una comisión versionada.
+- ComercIA valida restricciones, ejecuta el clearing y retiene una comisión versionada, como porcentaje de lo que el comprador paga de verdad. Si el vendedor compró antes ese café en ComercIA, solo se cobra sobre lo que aumentó el precio.
 
 Una combinación solo puede aceptarse si satisface calidad, volumen, ubicación, ventanas de tiempo, capacidad logística y los límites económicos de todos los actores. El mecanismo de clearing debe ser reproducible, explicar por qué eligió una combinación y aplicar desempates deterministas.
 
 Estados iniciales propuestos:
 
-`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRÁNSITO → ENTREGADA → LIQUIDADA`
+`BORRADOR → ABIERTA → EN_PUJA → CLEARING → RESERVADA → CONFIRMADA → EN_TRANSITO → ENTREGADA → LIQUIDADA`
 
 Estados alternos: `EXPIRADA`, `CANCELADA` y `EN_DISPUTA`. Cada transición registrará evento, actor, fecha UTC, versión de reglas e ID idempotente. El diseño detallado está en el [issue #10](https://github.com/droidark/comercia/issues/10).
 
@@ -42,10 +42,10 @@ Pasos tomados del whitepaper; ninguno está diseñado todavía.
 | # | Paso | Quién actúa | Qué ocurre | Estado | Issues |
 |---|---|---|---|---|---|
 | 1 | Alta de productor | Productor, cooperativa, ComercIA | Registro, datos de cobro y ayuda para obtener el RFC | Por conceptualizar | |
-| 2 | Publicación de oferta | Productor o tostador | Lote con cantidad, precio y clasificación mínima (taza, humedad, tipo) | Por conceptualizar | |
+| 2 | Publicación de oferta | Productor, procesador o empacadora, como dueño del café | Lote con cantidad, precio y clasificación mínima (taza, humedad, tipo). En el piloto, el café debe venir de quien lo produjo o haberse comprado en ComercIA. Si el productor lo vende procesado, el piso se calcula sobre el pergamino usado | Por conceptualizar | |
 | 3 | Pedido | Comprador | Consumidor final (paquetes chicos) o cafetería (carga consolidada) | Por conceptualizar | |
-| 4 | Puja y clearing | Comprador, productor, transportista, ComercIA (motor) | Combinar precio máximo, precio piso, cotización logística y restricciones; reservar la combinación factible elegida | En diseño | [#10](https://github.com/droidark/comercia/issues/10) |
-| 5 | Transformación | Beneficio o tostador | Tostado, molido y empaque cuando el pedido lo requiere | Por conceptualizar | |
+| 4 | Puja y clearing | Comprador, productor, transportista, ComercIA (motor) | Combinar precio máximo, precio piso, cotización logística y restricciones; reservar la combinación factible elegida. Condición: el productor recibe al menos 1.5 veces lo que le pagaría el intermediario y la comisión es un porcentaje de lo que paga el comprador | En diseño | [#10](https://github.com/droidark/comercia/issues/10) |
+| 5 | Transformación | El dueño del café: productor, cooperativa, procesador o empacadora | Tostado, molido y empaque, con registro de la merma y el costo. Ocurre antes de publicar el lote procesado o después de comprar el café; no genera un pago aparte. Si otro hace la siguiente etapa, primero compra el café en otra operación | Por conceptualizar | |
 | 6 | Consolidación y ruteo | ComercIA (motor), transportista | Agrupar cargas y planear rutas locales e interestatales | Por conceptualizar | |
 | 7 | Entrega | Transportista, comprador | Entrega y confirmación de recepción | Por conceptualizar | |
 | 8 | Cobro y reparto | Comprador, proveedor de pagos | Un solo pago, dividido entre productor, transportista y ComercIA; comisión retenida | Por conceptualizar | |
