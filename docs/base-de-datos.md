@@ -1,7 +1,7 @@
 # Base de datos de la aplicación ComercIA
 
 > Borrador vivo. Última actualización: 2026-12-26 · Autor de la petición: Fozz.
-> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md), [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md) y [`0043-procesador-y-origen-del-lote.md`](context/0043-procesador-y-origen-del-lote.md).
+> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md), [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md), [`0043-procesador-y-origen-del-lote.md`](context/0043-procesador-y-origen-del-lote.md) y [`0047-comision-encadenada-en-la-base.md`](context/0047-comision-encadenada-en-la-base.md).
 > Parte de la arquitectura propuesta en el PR #13 (`docs/architecture.md`, entrada 0018) y de la máquina de estados del mercado B2B (PR #11 y #12, entradas 0016 y 0017, issue #10).
 
 ## Resumen
@@ -249,7 +249,7 @@ Permisos: el usuario de base que usa la API para exportaciones y métricas no ti
 | Tabla | Columnas | Notas |
 | --- | --- | --- |
 | `producto` | `id`, `clave` (`CAFE_PERGAMINO`, `CAFE_VERDE`, `CAFE_TOSTADO_GRANO`, `CAFE_TOSTADO_MOLIDO`), `nombre`, `presentacion_g` (nulo si es a granel) | Catálogo cerrado que administra ComercIA |
-| `lote` | `id`, `codigo` (legible, p. ej. `VER-2026-0001`), `propietario_id` → `organizacion` (quien lo vende: productor, procesador o empacadora), `venta_origen_id` → `mercado.venta` (nulo si lo produjo su dueño), `producto_id`, `origen_ubicacion_id`, `cosecha` (año), `atributos_calidad jsonb` (variedad, altura, proceso, humedad, puntaje de taza), `cantidad_total_g`, `cantidad_reservada_g`, `precio_piso_centavos_kg`, `costo_proceso_centavos_kg` (t; 0 si no está procesado), `estado` (`BORRADOR`, `PUBLICADO`, `AGOTADO`, `RETIRADO`), `validado_por`, `validado_en` | `CHECK (cantidad_reservada_g <= cantidad_total_g)`. Índice GIN sobre `atributos_calidad`. Si lo vende quien lo produjo, el piso no baja de 1.5 veces la línea base del **pergamino usado**: se multiplica por `cantidad_entrada_g / cantidad_salida_g` de su transformación. Se valida contra `datos.observacion_linea_base` al publicar. Si lo vende un procesador o una empacadora, el piso es el que declara |
+| `lote` | `id`, `codigo` (legible, p. ej. `VER-2026-0001`), `propietario_id` → `organizacion` (quien lo vende: productor, procesador o empacadora), `venta_origen_id` → `mercado.venta` (nulo si lo produjo su dueño; en el piloto, la API rechaza publicar un lote de un procesador o una empacadora cuyo origen no llegue a una venta de ComercIA), `producto_id`, `origen_ubicacion_id`, `cosecha` (año), `atributos_calidad jsonb` (variedad, altura, proceso, humedad, puntaje de taza), `cantidad_total_g`, `cantidad_reservada_g`, `precio_piso_centavos_kg`, `costo_proceso_centavos_kg` (t; 0 si no está procesado), `estado` (`BORRADOR`, `PUBLICADO`, `AGOTADO`, `RETIRADO`), `validado_por`, `validado_en` | `CHECK (cantidad_reservada_g <= cantidad_total_g)`. Índice GIN sobre `atributos_calidad`. Si lo vende quien lo produjo, el piso no baja de 1.5 veces la línea base del **pergamino usado**: se multiplica por `cantidad_entrada_g / cantidad_salida_g` de su transformación. Se valida contra `datos.observacion_linea_base` al publicar. Si lo vende un procesador o una empacadora, el piso es el que declara |
 | `transformacion` | `id`, `procesador_id` → `organizacion`, `pasos text[]` (`TOSTADO`, `MOLIDO`, `EMPACADO`), `lote_entrada_id`, `lote_salida_id`, `cantidad_entrada_g`, `cantidad_salida_g`, `costo_centavos`, `realizada_en` | La merma es `entrada − salida`. El dueño del lote de entrada, el del lote de salida y `procesador_id` son la misma organización: nadie procesa café ajeno. `costo_centavos` entre los kilos de salida da `costo_proceso_centavos_kg` |
 
 ### `logistica`
@@ -274,8 +274,8 @@ La tabla de rutas del motor (`logistica.ruta` y `ruta_parada`) se agrega cuando 
 | `operacion` | `id`, `folio` (legible, `OP-2026-000123`), `modalidad` (`PUJA`, `PRECIO_PUBLICADO`), `comprador_id` → `organizacion`, `producto_id`, `cantidad_g`, `calidad_minima jsonb`, `destino_ubicacion_id`, `ventana_entrega tstzrange`, `precio_maximo_centavos_kg` (la b_j del whitepaper; en `PRECIO_PUBLICADO` es el precio publicado), `ronda_id` (nulo hasta entrar a una), `estado`, `expira_en` | La unidad que recorre la máquina de estados. B2B puja; el consumidor final compra a precio publicado (entrada 0017) |
 | `ronda` | `id`, `region_id`, `abre_en`, `cierra_en`, `estado` (`ABIERTA`, `CERRADA`, `EN_CLEARING`, `RESUELTA`, `DESIERTA`), `regla_clearing_id` → `reglas.regla_version` | Puja sellada por ronda (whitepaper, «Mercado B2B») |
 | `oferta` | `id`, `ronda_id`, `lote_id`, `cantidad_g`, `precio_piso_centavos_kg` (la a_i), `estado` (`ENVIADA`, `ASIGNADA`, `NO_ASIGNADA`, `RETIRADA`), `enviada_en` | Sellada: la API no la muestra a nadie más hasta `ronda.cierra_en` |
-| `asignacion` | `id`, `ronda_id` (nulo a precio publicado), `operacion_id`, `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los **totales** en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t, que recupera el vendedor), `flete_centavos` (q), `tasa_comision_pb` (τ), `precio_final_centavos` (lo que paga el comprador), `comision_centavos`, `excedente_centavos` (S), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_comision_id`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing para una operación, con toda la cuenta. `CHECK` de cuadre: `precio_final = piso + transformacion + flete + excedente_productor + excedente_transportista + comision` y `precio_final = venta − excedente_comprador`, con partes no negativas. Índice único parcial: una sola asignación `ACEPTADA` por operación |
-| `venta` | `id`, `asignacion_id`, `lote_id` → `catalogo.lote`, `oferta_id` (nulo a precio publicado), `vendedor_id` → `organizacion`, `cantidad_g`, `piso_centavos`, `transformacion_centavos` (costo de procesar, para el mismo vendedor), `excedente_centavos`, `comision_centavos` | Un lote que surte la operación, con un solo vendedor. Varias filas = varias cooperativas. `UNIQUE (asignacion_id, lote_id)`. El excedente y la comisión se prorratean por cantidad; los centavos sobrantes van a la primera venta por `id` |
+| `asignacion` | `id`, `ronda_id` (nulo a precio publicado), `operacion_id`, `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los **totales** en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t, que recupera el vendedor), `flete_centavos` (q), `tasa_comision_pb` (τ), `precio_final_centavos` (lo que paga el comprador), `costo_previo_centavos` (lo que los vendedores pagaron antes por ese café; 0 si lo produjeron), `comision_centavos`, `excedente_centavos` (S), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_comision_id`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing para una operación, con toda la cuenta. `CHECK` de cuadre: `precio_final = piso + transformacion + flete + excedente_productor + excedente_transportista + comision` y `precio_final = venta − excedente_comprador`, con partes no negativas. La comisión es τ × (`precio_final` − `costo_previo`), nunca menor que cero. Índice único parcial: una sola asignación `ACEPTADA` por operación |
+| `venta` | `id`, `asignacion_id`, `lote_id` → `catalogo.lote`, `oferta_id` (nulo a precio publicado), `vendedor_id` → `organizacion`, `cantidad_g`, `piso_centavos`, `transformacion_centavos` (costo de procesar, para el mismo vendedor), `excedente_centavos`, `costo_previo_centavos`, `comision_centavos` | Un lote que surte la operación, con un solo vendedor. Varias filas = varias cooperativas. `UNIQUE (asignacion_id, lote_id)`. El excedente se prorratea por cantidad, y la comisión, según la base de cada venta (su parte del precio menos su `costo_previo`); los centavos sobrantes van a la primera venta por `id` |
 | `asignacion_flete` | `id`, `asignacion_id`, `cotizacion_id` → `logistica.cotizacion_flete`, `transportista_id` → `organizacion`, `flete_centavos`, `excedente_centavos` | Lo que cobra cada transportista. Varias filas = varios transportistas. `UNIQUE (asignacion_id, cotizacion_id)`. El excedente se prorratea por flete, con la misma regla de centavos |
 
 ### `reglas`
@@ -384,7 +384,7 @@ Datos de partida:
 - La cooperativa ofrece su lote a 90 MXN/kg (a = 9,000 MXN por 100 kg).
 - La cafetería está dispuesta a pagar hasta 140 MXN/kg (b = 14,000 MXN).
 - El transportista cotiza 12 MXN/kg (q = 1,200 MXN). No hay transformación (t = 0): la cafetería compra el grano.
-- Comisión para compradores de volumen: 10% (τ = 1000 pb). Comisión = 1,400 MXN.
+- Comisión para compradores de volumen: 10% (τ = 1000 pb) sobre lo que pague la cafetería.
 - Reparto del excedente (hipótesis): 50% productor, 30% comprador, 20% transportista.
 
 Viabilidad: (1 − 0.10) × 14,000 = 12,600 ≥ 9,000 + 0 + 1,200 = 10,200. Sí.
@@ -463,7 +463,7 @@ Las retenciones de ISR e IVA se calculan sobre la parte de cada beneficiario con
 
 Después de cubrir el proceso, a la cooperativa le quedan 12,152.08 MXN: 97.22 por kg de pergamino, 1.6 veces lo que paga el intermediario. Son los mismos dos pagos de siempre, producto y flete; no hay uno para quien tuesta.
 
-**Cuando otro procesa o empaca.** Son operaciones encadenadas, cada una con su asignación, sus pagos y su comisión:
+**Cuando otro procesa o empaca.** Son operaciones encadenadas, cada una con su asignación y sus pagos. La comisión se cobra solo sobre lo que aumentó el precio desde la compra anterior (entrada 0045):
 
 | Operación | Vende | Compra | Lote que se vende |
 | --- | --- | --- | --- |
@@ -472,6 +472,8 @@ Después de cubrir el proceso, a la cooperativa le quedan 12,152.08 MXN: 97.22 p
 | 3 | Empacadora (o el procesador, si él empaca) | Cafetería | Café empacado |
 
 Al entregarse una operación, el comprador que va a procesar o empacar recibe un `lote` propio con `venta_origen_id` apuntando a esa venta. Su `transformacion` usa ese lote como entrada y produce el que pone a la venta. Siguiendo `venta_origen_id` y `lote_entrada_id` hacia atrás se llega siempre a la finca.
+
+De ahí sale también `costo_previo_centavos`: lo que el vendedor pagó en total por ese café, flete incluido, en la proporción que usa en esta venta. Ejemplo ilustrativo con 10%: si las tres ventas son de 10,000, 15,000 y 20,000 MXN, las comisiones son 1,000, 500 y 500. Suman 2,000, el 10% del precio final.
 
 ## Índices y restricciones principales
 
@@ -534,7 +536,7 @@ Reglas: `V<NNN>__<descripcion>.sql` en orden y sin huecos; nunca se edita una mi
 
 - [x] Confirmado por Fozz (2026-12-26): Flyway, los esquemas por módulo y los estados de la operación.
 - [x] Transformación: la hace el dueño del café y t lo recupera el vendedor; no hay un pago aparte (entradas 0041 y 0043).
-- [ ] Decidir si se admite café comprado fuera de la red (`venta_origen_id` nulo en un procesador o empacadora) y cómo se comprueba lo que pagó al productor.
+- [x] Café comprado fuera de la red: no se admite en el piloto (entrada 0045). Si se admite después, el lote llevará una marca de origen no verificado.
 - [ ] Escribir las migraciones `V001` a `V011` cuando Fozz lo pida (todavía no hay código).
 - [ ] Definir con Octavio el formato de `motor.corrida_motor.problema` y `solucion` cuando se fusione la frontera con el contrato de corridas.
 - [ ] Tiempos de expiración de rondas, reservas y pagos (issue #10).
