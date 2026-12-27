@@ -47,10 +47,10 @@ Pasos tomados del whitepaper; ninguno está diseñado todavía.
 | 4 | Puja y clearing | Comprador, productor, transportista, ComercIA (motor) | Combinar precio máximo, precio piso, cotización logística y restricciones; reservar la combinación factible elegida. Condición: el productor recibe al menos 1.5 veces lo que le pagaría el intermediario y la comisión es un porcentaje de lo que paga el comprador | En diseño | [#10](https://github.com/droidark/comercia/issues/10) |
 | 5 | Transformación | El dueño del café: productor, cooperativa, procesador o empacadora | Tostado, molido y empaque, con registro de la merma y el costo. Ocurre antes de publicar el lote procesado o después de comprar el café; no genera un pago aparte. Si otro hace la siguiente etapa, primero compra el café en otra operación | Por conceptualizar | |
 | 6 | Consolidación y ruteo | ComercIA (motor), transportista | Agrupar cargas y planear rutas locales e interestatales | Por conceptualizar | |
-| 7 | Entrega | Transportista, comprador | Entrega y confirmación de recepción | Por conceptualizar | |
-| 8 | Cobro y reparto | Comprador, proveedor de pagos | Un solo pago, dividido entre productor, transportista y ComercIA; comisión retenida | Por conceptualizar | |
+| 7 | Entrega | Transportista, comprador | Entrega con evidencia. El comprador confirma que llegó bien o reclama con fotos en 48 horas | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10) |
+| 8 | Cobro y reparto | Comprador, proveedor de pagos | Un solo pago, dividido entre productor, transportista y ComercIA; comisión retenida. Tras ganar la puja, el comprador tiene 24 horas para pagar | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10), [#29](https://github.com/axis-lab-inc/comercia/issues/29) |
 | 9 | Retenciones y CFDI | ComercIA | Retención de ISR e IVA y emisión de CFDI como plataforma de intermediación | Por conceptualizar | |
-| 10 | Pago al productor | Proveedor de pagos | Transferencia el mismo día de la entrega | Por conceptualizar | |
+| 10 | Pago al productor | Proveedor de pagos | Transferencia el mismo día si el comprador confirma la entrega; si no responde, a las 48 horas | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10) |
 | 11 | Registro de datos | ComercIA | Precios, márgenes y tiempos de cada venta, para la línea base del piloto | Por conceptualizar | |
 
 ## Preguntas abiertas

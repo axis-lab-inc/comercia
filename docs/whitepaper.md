@@ -304,7 +304,7 @@ Hay dos preguntas distintas que conviene separar: **cómo gana dinero ComercIA**
 | SPEI, CoDi y DiMo | Transferencias bancarias inmediatas y sin costo para el usuario; buenas para cafeterías y para pagar a productores | Ninguna licencia propia si se reciben en la cuenta de un proveedor o en una cuenta empresarial. CoDi tiene adopción baja y desde marzo de 2026 se discute fusionarlo con DiMo, sin confirmación oficial ([El CEO](https://elceo.com/economia/codi-y-dimo-se-fusionan-esto-es-lo-que-se-sabe-del-impulso-a-la-digitalizacion-de-pagos-en-mexico/)) |
 | Saldo o monedero propio en ComercIA | Guardar dinero de usuarios dentro de la app | Requiere autorización de la CNBV como institución de fondos de pago electrónico (IFPE): de 12 a 24 meses y capital mínimo de 500,000 a 700,000 UDI ([Nuvei](https://www.nuvei.com/es/posts/how-to-obtain-a-cnbv-payment-license-in-mexico-for-fintech-and-digital-payment-operations)). Evitarlo en esta etapa |
 
-Descartar el efectivo al inicio es razonable, pero tiene un costo: muchos pequeños productores cobran hoy en efectivo y el intermediario les paga al momento. Pagarles por transferencia el mismo día de la entrega es parte de lo que ComercIA debe igualar.
+Descartar el efectivo al inicio es razonable, pero tiene un costo: muchos pequeños productores cobran hoy en efectivo y el intermediario les paga al momento. Pagarles por transferencia el mismo día de la entrega es parte de lo que ComercIA debe igualar. Eso ocurre cuando el comprador confirma que el café llegó bien; si no responde, el pago sale a las 48 horas (ver [máquina de estados](maquina-de-estados.md#pago-al-productor)).
 
 **La obligación fiscal es más pesada que la de pagos.** Como plataforma de intermediación, en 2026 ComercIA tendría que retener a cada vendedor 2.5% de ISR (20% si no da su RFC) y 50% del IVA (hasta 100% en algunos casos), emitir CFDI por esas retenciones e informar al SAT ([IDC](https://idconline.mx/fiscal-contable/2026/04/17/plataformas-digitales-2026-el-nuevo-alcance-fiscal-para-personas-morales)). Para un cafetalero sin RFC, perder 20% del pago anula cualquier ventaja de precio, así que el registro de productores debe incluir ayuda para obtener su RFC. Conviene validar con un contador cómo aplica esto al café y si la venta de transporte entra en el mismo esquema.
 
@@ -374,7 +374,7 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 4. **Por el lado del comprador:** cafeterías de especialidad que ya compran directo a fincas. Preguntarles a quién le compran es una forma rápida de llegar a productores con buena calidad.
 5. **Eventos del sector:** ferias y concursos de café de especialidad, donde productores y compradores ya están en el mismo lugar.
 
-**Qué ofrecerles en el primer contacto:** no una app, sino un resultado concreto: "vendemos tu café tostado a cafeterías de otra ciudad, te pagamos por transferencia el mismo día de la entrega, y te ayudamos con el RFC". La app puede empezar siendo una hoja de cálculo y WhatsApp mientras se valida que alguien compra.
+**Qué ofrecerles en el primer contacto:** no una app, sino un resultado concreto: "vendemos tu café tostado a cafeterías de otra ciudad, te pagamos por transferencia el mismo día en que el comprador confirme la entrega, o a más tardar a las 48 horas, y te ayudamos con el RFC". La app puede empezar siendo una hoja de cálculo y WhatsApp mientras se valida que alguien compra.
 
 ## Decisiones y preguntas abiertas
 
