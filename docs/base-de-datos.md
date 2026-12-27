@@ -1,7 +1,7 @@
 # Base de datos de la aplicación ComercIA
 
 > Borrador vivo. Última actualización: 2026-12-26 · Autor de la petición: Fozz.
-> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md), [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md), [`0043-procesador-y-origen-del-lote.md`](context/0043-procesador-y-origen-del-lote.md) y [`0047-comision-encadenada-en-la-base.md`](context/0047-comision-encadenada-en-la-base.md).
+> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md), [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md), [`0043-procesador-y-origen-del-lote.md`](context/0043-procesador-y-origen-del-lote.md), [`0047-comision-encadenada-en-la-base.md`](context/0047-comision-encadenada-en-la-base.md) y [`0049-transiciones-alineadas.md`](context/0049-transiciones-alineadas.md).
 > Parte de la arquitectura propuesta en el PR #13 (`docs/architecture.md`, entrada 0018) y de la máquina de estados del mercado B2B (PR #11 y #12, entradas 0016 y 0017, issue #10).
 
 ## Resumen
@@ -261,7 +261,7 @@ Permisos: el usuario de base que usa la API para exportaciones y métricas no ti
 | `vehiculo` | `id`, `transportista_id` → `organizacion`, `tipo`, `capacidad_g`, `placas`, `activo` | |
 | `cotizacion_flete` | `id`, `ronda_id` → `mercado.ronda` (nulo si es tarifa publicada), `transportista_id`, `vehiculo_id`, `origen_region_id`, `destino_region_id`, `ventana tstzrange`, `capacidad_g`, `precio_centavos_kg`, `minimo_centavos`, `estado` (`ENVIADA`, `ASIGNADA`, `NO_ASIGNADA`, `RETIRADA`) | La q_k del whitepaper: remuneración mínima del transportista |
 | `envio` | `id`, `operacion_id` UNIQUE → `mercado.operacion`, `estado` | Cómo llega la operación al comprador |
-| `pierna` | `id`, `envio_id`, `orden` (1, 2, 3), `tramo_id`, `asignacion_flete_id` → `mercado.asignacion_flete`, `ruta_id` (nulo en el piloto), `estado` (`PENDIENTE`, `ASIGNADA`, `RECOLECTADA`, `EN_TRANSITO`, `ENTREGADA`, `FALLIDA`), `guia_paqueteria` | Red de dos niveles: recolección local, troncal y reparto. El transportista sale de `asignacion_flete`. Dos piernas pueden tener el mismo `orden` si son recolecciones en paralelo |
+| `pierna` | `id`, `envio_id`, `orden` (1, 2, 3), `tramo_id`, `asignacion_flete_id` → `mercado.asignacion_flete`, `ruta_id` (nulo en el piloto), `estado` (`PENDIENTE`, `ASIGNADA`, `EN_CAMINO`, `RECOLECTADA`, `EN_TRANSITO`, `ENTREGADA`, `FALLIDA`), `guia_paqueteria` | Red de dos niveles: recolección local, troncal y reparto. El transportista sale de `asignacion_flete`. Dos piernas pueden tener el mismo `orden` si son recolecciones en paralelo |
 | `pierna_venta` | `pierna_id`, `venta_id` → `mercado.venta`, `cantidad_g` | PK compuesta. Qué lotes viajan en cada pierna |
 | `evidencia` | `id`, `pierna_id`, `tipo` (`RECOLECCION`, `ENTREGA`, `INCIDENCIA`), `archivo_url`, `archivo_sha256`, `peso_g`, `punto geography(Point)`, `capturada_en`, `clave_idempotencia UNIQUE` | Foto, peso y ubicación. La clave evita duplicados cuando el teléfono reintenta sin señal |
 
@@ -271,7 +271,7 @@ La tabla de rutas del motor (`logistica.ruta` y `ruta_parada`) se agrega cuando 
 
 | Tabla | Columnas | Notas |
 | --- | --- | --- |
-| `operacion` | `id`, `folio` (legible, `OP-2026-000123`), `modalidad` (`PUJA`, `PRECIO_PUBLICADO`), `comprador_id` → `organizacion`, `producto_id`, `cantidad_g`, `calidad_minima jsonb`, `destino_ubicacion_id`, `ventana_entrega tstzrange`, `precio_maximo_centavos_kg` (la b_j del whitepaper; en `PRECIO_PUBLICADO` es el precio publicado), `ronda_id` (nulo hasta entrar a una), `estado`, `expira_en` | La unidad que recorre la máquina de estados. B2B puja; el consumidor final compra a precio publicado (entrada 0017) |
+| `operacion` | `id`, `folio` (legible, `OP-2026-000123`), `modalidad` (`PUJA`, `PRECIO_PUBLICADO`), `comprador_id` → `organizacion`, `producto_id`, `cantidad_g`, `calidad_minima jsonb`, `destino_ubicacion_id`, `ventana_entrega tstzrange`, `precio_maximo_centavos_kg` (la b_j del whitepaper; en `PRECIO_PUBLICADO` es el precio publicado), `ronda_id` (nulo hasta entrar a una), `estado`, `vence_en` (cuándo vence el plazo del estado actual), `regla_plazos_id` → `reglas.regla_version` | La unidad que recorre la máquina de estados. B2B puja; el consumidor final compra a precio publicado (entrada 0017) |
 | `ronda` | `id`, `region_id`, `abre_en`, `cierra_en`, `estado` (`ABIERTA`, `CERRADA`, `EN_CLEARING`, `RESUELTA`, `DESIERTA`), `regla_clearing_id` → `reglas.regla_version` | Puja sellada por ronda (whitepaper, «Mercado B2B») |
 | `oferta` | `id`, `ronda_id`, `lote_id`, `cantidad_g`, `precio_piso_centavos_kg` (la a_i), `estado` (`ENVIADA`, `ASIGNADA`, `NO_ASIGNADA`, `RETIRADA`), `enviada_en` | Sellada: la API no la muestra a nadie más hasta `ronda.cierra_en` |
 | `asignacion` | `id`, `ronda_id` (nulo a precio publicado), `operacion_id`, `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los **totales** en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t, que recupera el vendedor), `flete_centavos` (q), `tasa_comision_pb` (τ), `precio_final_centavos` (lo que paga el comprador), `costo_previo_centavos` (lo que los vendedores pagaron antes por ese café; 0 si lo produjeron), `comision_centavos`, `excedente_centavos` (S), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_comision_id`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing para una operación, con toda la cuenta. `CHECK` de cuadre: `precio_final = piso + transformacion + flete + excedente_productor + excedente_transportista + comision` y `precio_final = venta − excedente_comprador`, con partes no negativas. La comisión es τ × (`precio_final` − `costo_previo`), nunca menor que cero. Índice único parcial: una sola asignación `ACEPTADA` por operación |
@@ -282,7 +282,7 @@ La tabla de rutas del motor (`logistica.ruta` y `ruta_parada`) se agrega cuando 
 
 | Tabla | Columnas | Notas |
 | --- | --- | --- |
-| `regla_version` | `id`, `tipo` (`COMISION`, `REPARTO`, `CLEARING`, `FISCAL`), `version` (`COMISION-V.001`), `parametros jsonb`, `sha256` (del JSON canónico de `parametros`), `vigente_desde`, `vigente_hasta`, `publicada_por` | Inmutable. Reglas públicas y versionadas; cada asignación y liquidación guarda qué versión usó. El hash sigue la idea del contrato SHA-256 de la entrada 0007 |
+| `regla_version` | `id`, `tipo` (`COMISION`, `REPARTO`, `CLEARING`, `PLAZOS`, `FISCAL`), `version` (`COMISION-V.001`), `parametros jsonb`, `sha256` (del JSON canónico de `parametros`), `vigente_desde`, `vigente_hasta`, `publicada_por` | Inmutable. Reglas públicas y versionadas; cada asignación y liquidación guarda qué versión usó. El hash sigue la idea del contrato SHA-256 de la entrada 0007 |
 
 Ejemplos de `parametros`: comisión `{"tasa_pb": {"COMPRADOR_VOLUMEN": 1000, "CONSUMIDOR": 1500}}`; reparto `{"productor_pb": 5000, "comprador_pb": 3000, "transportista_pb": 2000}`; piso `{"multiplo_linea_base_pb": 15000}`. Los valores del piloto están por definir (pendiente de la entrada 0017).
 
@@ -290,7 +290,7 @@ Ejemplos de `parametros`: comisión `{"tasa_pb": {"COMPRADOR_VOLUMEN": 1000, "CO
 
 | Tabla | Columnas | Notas |
 | --- | --- | --- |
-| `pago` | `id`, `operacion_id`, `tipo` (`PRODUCTO`, `FLETE`), `pagador_id`, `beneficiario_id` → `organizacion`, `monto_centavos`, `comision_plataforma_centavos`, `medio` (`TARJETA`, `PAYPAL`, `DIMO`), `proveedor`, `referencia_proveedor` UNIQUE, `estado` (`CREADO`, `AUTORIZADO`, `CAPTURADO`, `LIBERADO`, `REEMBOLSADO`, `FALLIDO`), `clave_idempotencia UNIQUE` | Un pago, un beneficiario (split 1:1 de Mercado Pago, ver arquitectura). Por operación hay un pago `PRODUCTO` por vendedor y uno `FLETE` por transportista. El pago `PRODUCTO` ya incluye el costo de procesar; no hay un pago aparte por tostar o empacar. La comisión se retiene solo en los de producto |
+| `pago` | `id`, `operacion_id`, `tipo` (`PRODUCTO`, `FLETE`), `pagador_id`, `beneficiario_id` → `organizacion`, `monto_centavos`, `comision_plataforma_centavos`, `medio` (`TARJETA`, `PAYPAL`, `DIMO`), `proveedor`, `referencia_proveedor` UNIQUE, `estado` (`CREADO`, `AUTORIZADO`, `CAPTURADO`, `LIBERADO`, `REEMBOLSADO_PARCIAL`, `REEMBOLSADO`, `FALLIDO`), `clave_idempotencia UNIQUE` | Un pago, un beneficiario (split 1:1 de Mercado Pago, ver arquitectura). Por operación hay un pago `PRODUCTO` por vendedor y uno `FLETE` por transportista. El pago `PRODUCTO` ya incluye el costo de procesar; no hay un pago aparte por tostar o empacar. La comisión se retiene solo en los de producto |
 | `aviso_proveedor` | `id`, `proveedor`, `evento_proveedor_id` UNIQUE, `pago_id`, `tipo`, `cuerpo jsonb`, `recibido_en`, `procesado_en` | Cada webhook tal como llegó. El `UNIQUE` hace idempotente el reintento del proveedor. Nada se da por pagado sin aviso |
 | `liquidacion` | `id`, `pago_id`, `beneficiario_id`, `concepto` (`VENTA`, `FLETE`, `COMISION`), `bruto_centavos`, `retencion_isr_centavos`, `retencion_iva_centavos`, `neto_centavos`, `venta_id` o `asignacion_flete_id` (según el concepto), `regla_fiscal_id`, `liquidada_en` | Lo que recibe cada parte y por qué. Inmutable: una corrección es otra fila con signo contrario |
 
@@ -325,7 +325,7 @@ Cada cambio de estado se hace en **una transacción**: se bloquea la fila (`SELE
 
 ## Máquina de estados de la operación
 
-Estados de la entrada 0017 (sin acentos). La tabla es el contenido inicial de `auditoria.transicion` para `maquina = 'OPERACION'`; el diseño completo de tiempos, disputas y recuperación sigue en el issue #10.
+Estados de la entrada 0017 (sin acentos). La tabla es el contenido inicial de `auditoria.transicion` para `maquina = 'OPERACION'`; el diseño completo, con plazos, cancelación, disputas y recuperación, está en `docs/maquina-de-estados.md` (entrada 0048, issue #10). Si difieren, manda ese documento.
 
 ```mermaid
 stateDiagram-v2
@@ -339,16 +339,17 @@ stateDiagram-v2
     RESERVADA --> CONFIRMADA: pagos autorizados
     CONFIRMADA --> EN_TRANSITO: recoleccion
     EN_TRANSITO --> ENTREGADA: entrega con evidencia
-    ENTREGADA --> LIQUIDADA: fondos liberados
+    ENTREGADA --> LIQUIDADA: el comprador acepta
+    ENTREGADA --> LIQUIDADA: 48 h sin respuesta
     ABIERTA --> EXPIRADA: vence
     RESERVADA --> EXPIRADA: pago no llega a tiempo
     BORRADOR --> CANCELADA
     ABIERTA --> CANCELADA
     RESERVADA --> CANCELADA
-    CONFIRMADA --> EN_DISPUTA
+    CONFIRMADA --> CANCELADA: antes de recolectar
     EN_TRANSITO --> EN_DISPUTA
     ENTREGADA --> EN_DISPUTA
-    EN_DISPUTA --> LIQUIDADA: resuelta a favor del vendedor
+    EN_DISPUTA --> LIQUIDADA: a favor del vendedor o con ajuste
     EN_DISPUTA --> CANCELADA: reembolso
     LIQUIDADA --> [*]
     CANCELADA --> [*]
@@ -357,7 +358,7 @@ stateDiagram-v2
 
 | Desde | Hacia | Comando | Quién | Qué más pasa en la misma transacción |
 | --- | --- | --- | --- | --- |
-| `BORRADOR` | `ABIERTA` | `publicar` | Comprador | Se fija `expira_en` |
+| `BORRADOR` | `ABIERTA` | `publicar` | Comprador | Se fija `vence_en` |
 | `BORRADOR` | `RESERVADA` | `comprar` | Consumidor | Solo `PRECIO_PUBLICADO`. Se reserva inventario del lote y se crea la asignación con la regla vigente |
 | `ABIERTA` | `EN_PUJA` | `abrir_ronda` | Sistema | Se liga `ronda_id` |
 | `EN_PUJA` | `CLEARING` | `cerrar_ronda` | Sistema | Se crea `motor.corrida_motor` con el problema |
@@ -366,11 +367,11 @@ stateDiagram-v2
 | `RESERVADA` | `CONFIRMADA` | `confirmar_pago` | Sistema (aviso del proveedor) | Todos los pagos de la operación en `AUTORIZADO`. Si uno falla, se cancelan los demás y la operación sigue en `RESERVADA` hasta pagar o expirar |
 | `CONFIRMADA` | `EN_TRANSITO` | `recolectar` | Transportista | La primera pierna que se recolecta, con evidencia |
 | `EN_TRANSITO` | `ENTREGADA` | `entregar` | Transportista | Todas las piernas `ENTREGADA`, la última con evidencia |
-| `ENTREGADA` | `LIQUIDADA` | `liquidar` | Sistema | Pagos `LIBERADO`; filas de `liquidacion` y `retencion` |
+| `ENTREGADA` | `LIQUIDADA` | `aceptar_entrega` o `vencer_plazo_reclamo` | Comprador, o sistema a las 48 h | Pagos `LIBERADO`; filas de `liquidacion` y `retencion` |
 | `ABIERTA`, `RESERVADA` | `EXPIRADA` | `expirar` | Sistema | En `RESERVADA` se libera el inventario |
-| `BORRADOR`, `ABIERTA`, `RESERVADA` | `CANCELADA` | `cancelar` | Comprador u operador | Libera inventario; reembolso si hubo cobro |
-| `CONFIRMADA`, `EN_TRANSITO`, `ENTREGADA` | `EN_DISPUTA` | `abrir_disputa` | Comprador, vendedor u operador | Fondos retenidos |
-| `EN_DISPUTA` | `LIQUIDADA` o `CANCELADA` | `resolver_disputa` | Operador | Motivo obligatorio |
+| `BORRADOR`, `ABIERTA`, `RESERVADA`, `CONFIRMADA` | `CANCELADA` | `cancelar` | Comprador u operador; desde `RESERVADA`, también vendedor o transportista | Libera inventario; reembolso si hubo cobro. Si el transportista ya va en camino, quien cancela paga el flete |
+| `EN_TRANSITO`, `ENTREGADA` | `EN_DISPUTA` | `abrir_disputa` | Comprador u operador; en tránsito, cualquiera de las partes | Fondos retenidos. Tras la entrega, dentro de las 48 h y con fotos |
+| `EN_DISPUTA` | `LIQUIDADA` o `CANCELADA` | `resolver_a_favor_vendedor`, `resolver_con_ajuste` o `resolver_con_reembolso` | Operador | Motivo obligatorio. Con ajuste hay un reembolso parcial |
 
 **Alineación con la arquitectura (PR #13).** La arquitectura proponía estados en minúsculas para la orden (`pagada`, `asignada`, `recolectada`…) y decía que se alinearían con la máquina B2B. Se reemplazaron por los de la operación (entrada 0039): `pagada` es `CONFIRMADA`; `asignada` y `recolectada` pasan a ser estados de la **pierna**, no de la operación; `reembolsada` es `CANCELADA` con un pago `REEMBOLSADO`.
 
@@ -539,7 +540,7 @@ Reglas: `V<NNN>__<descripcion>.sql` en orden y sin huecos; nunca se edita una mi
 - [x] Café comprado fuera de la red: no se admite en el piloto (entrada 0045). Si se admite después, el lote llevará una marca de origen no verificado.
 - [ ] Escribir las migraciones `V001` a `V011` cuando Fozz lo pida (todavía no hay código).
 - [ ] Definir con Octavio el formato de `motor.corrida_motor.problema` y `solucion` cuando se fusione la frontera con el contrato de corridas.
-- [ ] Tiempos de expiración de rondas, reservas y pagos (issue #10).
+- [x] Plazos, cancelación y disputas: `docs/maquina-de-estados.md` (entradas 0048 y 0049).
 - [ ] Tablas de rutas y paradas cuando se conceptualice el paso 6 (consolidación y ruteo).
 - [ ] Porcentajes de reparto del excedente y tasas de comisión del piloto.
 - [ ] Tasas de retención validadas con un contador.
