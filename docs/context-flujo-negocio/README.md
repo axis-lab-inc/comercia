@@ -48,7 +48,7 @@ Pasos tomados del whitepaper; ninguno está diseñado todavía.
 | 5 | Transformación | Beneficio o tostador | Tostado, molido y empaque cuando el pedido lo requiere | Por conceptualizar | |
 | 6 | Consolidación y ruteo | ComercIA (motor), transportista | Agrupar cargas y planear rutas locales e interestatales | Por conceptualizar | |
 | 7 | Entrega | Transportista, comprador | Entrega con evidencia. El comprador confirma que llegó bien o reclama con fotos en 48 horas | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10) |
-| 8 | Cobro y reparto | Comprador, proveedor de pagos | Un solo pago, dividido entre productor, transportista y ComercIA; comisión retenida. Tras ganar la puja, el comprador tiene 24 horas para pagar | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10) |
+| 8 | Cobro y reparto | Comprador, proveedor de pagos | Un solo pago, dividido entre productor, transportista y ComercIA; comisión retenida. Tras ganar la puja, el comprador tiene 24 horas para pagar | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10), [#29](https://github.com/axis-lab-inc/comercia/issues/29) |
 | 9 | Retenciones y CFDI | ComercIA | Retención de ISR e IVA y emisión de CFDI como plataforma de intermediación | Por conceptualizar | |
 | 10 | Pago al productor | Proveedor de pagos | Transferencia el mismo día si el comprador confirma la entrega; si no responde, a las 48 horas | En diseño | [#10](https://github.com/axis-lab-inc/comercia/issues/10) |
 | 11 | Registro de datos | ComercIA | Precios, márgenes y tiempos de cada venta, para la línea base del piloto | Por conceptualizar | |

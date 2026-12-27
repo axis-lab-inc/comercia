@@ -1,7 +1,7 @@
 # Preguntas para el proveedor de pagos
 
 > Borrador vivo. Última actualización: 2026-12-26 · Autor de la petición: Fozz.
-> Estado: **sin enviar**. Contexto en [`docs/context/0052-preguntas-proveedor-de-pagos.md`](context/0052-preguntas-proveedor-de-pagos.md).
+> Estado: **sin enviar**. Seguimiento en el [issue #29](https://github.com/axis-lab-inc/comercia/issues/29). Contexto en [`docs/context/0052-preguntas-proveedor-de-pagos.md`](context/0052-preguntas-proveedor-de-pagos.md).
 
 Son para Mercado Pago y Stripe. Sirven también para PayPal u otro proveedor. Las marcadas con ★ son decisivas: si la respuesta es no, cambia el diseño.
 
