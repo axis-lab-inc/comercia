@@ -59,7 +59,7 @@ ComercIA es explícitamente un intermediario nuevo, pero transparente: su margen
 
 ## El modelo de grafos
 
-ComercIA se modela como **una red de flujo**: los productores son fuentes, los compradores son destinos, los centros de acopio (y los beneficios o tostadores, ver *Comisión de ComercIA*) son nodos intermedios y cada ruta de un transportista es una arista con costo, capacidad y tiempo. Encontrar "la mejor conexión" es decidir cuánto producto pasa por cada arista.
+ComercIA se modela como **una red de flujo**: los productores son fuentes, los compradores son destinos, los centros de acopio (y los procesadores y empacadoras, ver *Quién procesa el café*) son nodos intermedios y cada ruta de un transportista es una arista con costo, capacidad y tiempo. Encontrar "la mejor conexión" es decidir cuánto producto pasa por cada arista.
 
 ```mermaid
 flowchart LR
@@ -120,37 +120,37 @@ Mi recomendación: el piloto arranca con porcentajes fijos y precio piso, y calc
 
 ## Mercado B2B y máquina de estados
 
-La formación de una operación se modelará como una **puja combinatoria restringida**, no como trading financiero ni especulación. La puja aplica a compradores con pedidos de volumen (cafeterías, tostadores, comercios). El consumidor final no puja: compra paquetes chicos a un precio publicado, que el sistema calcula con las mismas restricciones.
+La formación de una operación se modelará como una **puja combinatoria restringida**, no como trading financiero ni especulación. La puja aplica a compradores con pedidos de volumen (cafeterías, procesadores, comercios). El consumidor final no puja: compra paquetes chicos a un precio publicado, que el sistema calcula con las mismas restricciones.
 
-En una combinación elemental participan un comprador j, un productor i, un transportista k y, si el pedido requiere transformación, un beneficio o tostador l:
+En una combinación elemental participan un comprador j, un vendedor i y un transportista k. El vendedor es el dueño del café: un productor o cooperativa, o un procesador o empacadora que ya lo compró (ver *Quién procesa el café*):
 
 - b_j: oferta máxima del comprador.
-- a_i: precio piso del productor. Por la condición de entrada de «Comisión de ComercIA», a_i ≥ 1.5 · p_i^int, donde p_i^int es lo que le pagaría el intermediario local por la misma cantidad. Si el productor declara un piso mayor, se usa el suyo.
+- a_i: precio piso del grano. Cuando vende el productor, por la condición de entrada de «Comisión de ComercIA», a_i ≥ 1.5 · p_i^int, donde p_i^int es lo que le pagaría el intermediario local por la misma cantidad. Si el café se vende procesado, la cantidad que cuenta es la de pergamino que se usó, no la que queda después de la merma. Si el productor declara un piso mayor, se usa el suyo. Cuando vende un procesador o una empacadora, a_i es el piso que declara: la regla de 1.5 veces ya protegió al productor en la operación en que vendió el grano.
 - q_k: cotización del transportista, que es también su remuneración mínima.
-- t_l: costo de transformación (tostado, molido, empaque); vale 0 si el pedido no lo requiere.
+- t_i: costo de procesar el café (tostado, molido, empaque), que recupera el propio vendedor. No es un pago a un tercero. Vale 0 si se vende sin procesar.
 - τ_j: tasa de comisión de ComercIA (hipótesis de 10% a 15%), más baja para cafeterías que para consumidor final. Se cobra sobre P_j, lo que el comprador paga de verdad (no sobre su máximo b_j), y se retiene al repartir el pago.
 
 La combinación es económicamente viable cuando, aun pagando el comprador su máximo, lo que queda después de la comisión cubre los pisos de todos:
 
 ```math
-(1-\tau_j)\, b_j \ge a_i + t_l + q_k
+(1-\tau_j)\, b_j \ge a_i + t_i + q_k
 ```
 
-además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. El excedente S se reparte con las fracciones β_p (productor), β_c (comprador) y β_t (transportista), que suman 1. La parte del comprador es un descuento sobre su máximo, así que paga:
+además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. El excedente S se reparte con las fracciones β_p (vendedor), β_c (comprador) y β_t (transportista), que suman 1. La parte del comprador es un descuento sobre su máximo, así que paga:
 
 ```math
-P_j = b_j - \beta_c\, S_{ijkl}
+P_j = b_j - \beta_c\, S_{ijk}
 ```
 
 Como la comisión es τ_j · P_j, y P_j depende de S, el excedente que cuadra la cuenta es:
 
 ```math
-S_{ijkl} = \frac{(1-\tau_j)\, b_j - (a_i + t_l + q_k)}{1 - \tau_j\, \beta_c}
+S_{ijk} = \frac{(1-\tau_j)\, b_j - (a_i + t_i + q_k)}{1 - \tau_j\, \beta_c}
 ```
 
-Con eso, lo que paga el comprador es exactamente la suma de lo que reciben los demás: P_j = a_i + t_l + q_k + (β_p + β_t) · S + τ_j · P_j. El signo de S es el de la condición de viabilidad. En centavos se redondean hacia abajo el descuento, la comisión y la parte del transportista, y el productor recibe el resto, para que la cuenta siempre cierre.
+Con eso, lo que paga el comprador es exactamente la suma de lo que reciben los demás: P_j = a_i + t_i + q_k + (β_p + β_t) · S + τ_j · P_j. El signo de S es el de la condición de viabilidad. En centavos se redondean hacia abajo el descuento, la comisión y la parte del transportista, y el vendedor recibe el resto, para que la cuenta siempre cierre.
 
-La parte de ComercIA ya está en la comisión, así que S se reparte solo entre productor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
+La parte de ComercIA ya está en la comisión, así que S se reparte solo entre vendedor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
 
 La combinación elemental es una simplificación: con consolidación de cargas (paso 6 del flujo), una ruta lleva lotes de varios productores a varios compradores, y el clearing elige conjuntos de combinaciones que comparten capacidad. Esa generalización se diseña en el issue #10.
 
@@ -164,7 +164,7 @@ La operación tendrá una máquina de estados auditable:
 
 También podrá terminar en `EXPIRADA`, `CANCELADA` o `EN_DISPUTA`. Cada transición conservará actor, comando o evento, fecha UTC, versión de reglas, correlación e identificador idempotente. Una transición inválida no cambia el estado; la recuperación crea un nuevo evento y no reescribe el historial.
 
-El comprador, productor y transportista son los actores económicos principales. ComercIA es el coordinador del mercado y cobra por el servicio; cooperativas, centros de acopio, beneficios, tostadores y proveedores de pago pueden agregarse como actores de servicio. El diseño detallado se sigue en el [issue #10](https://github.com/droidark/comercia/issues/10).
+El comprador, productor y transportista son los actores económicos principales. ComercIA es el coordinador del mercado y cobra por el servicio; cooperativas, centros de acopio y proveedores de pago pueden agregarse como actores de servicio. El procesador y la empacadora no son actores de servicio: son compradores en una operación y vendedores en la siguiente. El diseño detallado se sigue en el [issue #10](https://github.com/droidark/comercia/issues/10).
 
 ## Macros y micros
 
@@ -281,7 +281,7 @@ El café es un buen candidato para el piloto: tiene un problema de precio docume
 - Precio muy volátil: la regla de reparto debe aguantar caídas de 20% en un año.
 - La calidad varía por lote; hace falta una clasificación mínima (taza, humedad, tipo) para que el comprador confíe.
 - Ya existen cooperativas y esquemas de comercio justo; pueden ser competencia o los primeros aliados.
-- Vender al consumidor final implica muchos paquetes chicos; vender a cafeterías y tostadores implica pocos pedidos grandes. Como el piloto atiende a ambos, el modelo debe soportar desde el inicio paquetería para consumidores y carga consolidada para cafeterías.
+- Vender al consumidor final implica muchos paquetes chicos; vender a cafeterías y procesadores implica pocos pedidos grandes. Como el piloto atiende a ambos, el modelo debe soportar desde el inicio paquetería para consumidores y carga consolidada para cafeterías.
 
 ## Cobro y medios de pago
 
@@ -312,7 +312,26 @@ No hay un dato público confiable del margen exacto de los intermediarios del ca
 | Mismo café tostado, molido y empacado, venta directa | 170 a 180 pesos por kg | [PNUD, julio 2023](https://www.undp.org/es/node/405621) |
 | Participación de Chiapas en la producción nacional | cerca de 41%, unas 180,000 familias | [CAFESSIO](https://cafessio.com/noticias/chiapas-exportacion-record-precio-al-productor/) |
 
-**Lo que muestran los datos:** el salto de precio más grande no ocurre al quitar un revendedor, sino al **transformar** el café (tostar, moler, empacar) y venderlo directo. Por eso el grafo de ComercIA necesita un tipo de nodo más: **beneficio o tostador**, entre productor y comprador. Puede ser la propia cooperativa, un tostador aliado o, para cafeterías que tuestan, el mismo comprador.
+**Lo que muestran los datos:** el salto de precio más grande no ocurre al quitar un revendedor, sino al **transformar** el café (tostar, moler, empacar) y venderlo directo. Por eso el grafo de ComercIA necesita nodos intermedios entre productor y comprador: el **procesador** y, a veces, la **empacadora**.
+
+### Quién procesa el café
+
+La regla es una: **cada etapa la hace quien es dueño del café en ese momento, y si el café cambia de manos hay otra operación de compraventa**. Nadie cobra por hacer una etapa sobre café ajeno. El tueste no es un negocio aparte, sino un paso del proceso de producción. El empaque sí puede hacerlo otra empresa, pero esa empacadora compra el café ya listo para empacar y después lo vende. Hay cuatro formas:
+
+| Quién procesa | Cómo se ve en ComercIA | Qué recibe el productor |
+| --- | --- | --- |
+| El productor o la cooperativa | Una operación: vende el café ya procesado | Su piso, el costo de procesar y su parte del excedente |
+| Un procesador que compra el grano | Dos operaciones: primero le compra el grano al productor; después vende el producto terminado | Su piso de al menos 1.5 veces lo del intermediario y su parte del excedente de la primera venta |
+| Un procesador y, después, una empacadora | Tres operaciones: grano del productor al procesador, café listo para empacar del procesador a la empacadora, y producto empacado de la empacadora al comprador | Lo mismo que en la fila anterior: su piso y su parte en la primera venta |
+| El comprador (una cafetería que tuesta) | Una operación: compra el grano sin procesar | Su piso y su parte del excedente de esa venta |
+
+**La merma no la absorbe el productor sin verlo.** El café pierde peso al procesarse. Por eso el piso de un café procesado por el productor se calcula sobre el pergamino que se usó. Ejemplo ilustrativo: si 100 kg tostados salieron de 125 kg de pergamino y el intermediario paga 60 pesos por kg, el piso es 1.5 × 60 × 125 = 11,250 pesos (112.50 por kg tostado), y no 9,000. A eso se suma el costo de procesar.
+
+**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. Además, cada operación lleva su flete y su comisión, así que una cadena más larga deja menos margen para repartir. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
+
+Este modelo parte del conocimiento de Fozz sobre el proceso. Una búsqueda breve en diciembre de 2026 no encontró en Veracruz y Chiapas un negocio que claramente tueste café ajeno como único servicio; lo que se anuncia como «maquila» puede ser marca blanca, es decir, café propio con la marca del cliente ([ejemplo en Coatepec](https://cieloabiertocafe.com/maquila)). No es una prueba de que no exista: se confirma con las primeras cooperativas.
+
+### Cuánto cobra ComercIA
 
 **Propuesta de comisión (hipótesis a validar, no un dato):**
 
@@ -343,6 +362,8 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [x] Compradores: consumidores finales y cafeterías.
 - [x] Medios de pago: digitales (tarjeta, PayPal, transferencia), sin efectivo; comisión retenida al repartir el pago.
 - [x] Comisión: hipótesis de 10% a 15%, a recalibrar con el margen real de los intermediarios que mida el piloto.
+- [x] El café lo procesa su dueño; si cambia de manos, hay otra operación. No hay un actor que solo tueste, y la empacadora compra el café antes de empacarlo (entrada 0041).
+- [ ] Preguntar a las primeras cooperativas quién procesa y quién empaca su café, cuánto cuesta y cuánta merma tiene.
 - [ ] Contactar a 2 o 3 organizaciones de productores que ya tuesten y vendan directo.
 - [ ] Contactar a 3 a 5 cafeterías de especialidad como primeros compradores.
 - [ ] ¿El whitepaper es para inversionistas, para una convocatoria pública o académica, o para validar la idea?
@@ -350,4 +371,4 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [x] Negociación: puja combinatoria restringida para compradores de volumen; el consumidor final compra a precio publicado (hipótesis, entradas 0016 y 0017).
 - [x] La comisión se calcula sobre lo que el comprador paga, no sobre su precio máximo (entrada 0038).
 - [ ] ¿Qué mecanismo de clearing inicial (pujas selladas por ronda, regla de pago, desempates)? Se decide con simulaciones, issue #10.
-- [ ] ¿Qué porcentajes fijos reparten el excedente S entre productor, comprador y transportista en el piloto?
+- [ ] ¿Qué porcentajes fijos reparten el excedente S entre vendedor, comprador y transportista en el piloto?

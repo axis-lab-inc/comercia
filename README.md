@@ -11,7 +11,7 @@ Las cadenas de abasto pequeñas suelen tener precios opacos, viajes vacíos, ofe
 - **Transportista:** capacidad, ruta, ventanas y cotización del servicio.
 - **ComercIA:** valida reglas, calcula la combinación factible, conserva la trazabilidad y aplica una comisión versionada.
 
-Cooperativas, centros de acopio, beneficios, tostadores y proveedores de pago pueden participar como actores de servicio cuando la operación los necesite.
+Cooperativas, centros de acopio y proveedores de pago pueden participar como actores de servicio cuando la operación los necesite. El **procesador** (quien compra el grano, lo tuesta, muele y empaca, y vende el producto terminado) y la **empacadora** (quien compra el café ya listo para empacar, lo empaca y lo vende) no son actores de servicio: compran en una operación y venden en otra.
 
 ## Cómo se construye
 
@@ -28,7 +28,7 @@ No se declara un algoritmo, mecanismo de mercado o lenguaje ganador sin pruebas 
 
 ## Mercado B2B y máquina de estados
 
-Los compradores de volumen (cafeterías, tostadores, comercios) negocian mediante una **puja combinatoria restringida**, no trading financiero: el comprador declara su precio máximo, el productor su precio piso y el transportista su cotización, y el motor de clearing elige una combinación factible. El consumidor final no puja: compra a un precio publicado calculado con las mismas reglas.
+Los compradores de volumen (cafeterías, procesadores, comercios) negocian mediante una **puja combinatoria restringida**, no trading financiero: el comprador declara su precio máximo, el productor su precio piso y el transportista su cotización, y el motor de clearing elige una combinación factible. El consumidor final no puja: compra a un precio publicado calculado con las mismas reglas.
 
 Cada operación recorre estados auditables, de `BORRADOR` a `LIQUIDADA`, con salidas a `EXPIRADA`, `CANCELADA` y `EN_DISPUTA`. La formulación está en el [whitepaper](docs/whitepaper.md#mercado-b2b-y-máquina-de-estados) y el diseño detallado se sigue en el [issue #10](https://github.com/droidark/comercia/issues/10).
 
