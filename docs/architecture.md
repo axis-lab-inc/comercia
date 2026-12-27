@@ -42,7 +42,7 @@ flowchart TB
         CF["Consumidor final<br/>(PWA)"]
         CA["Cafetería<br/>(PWA)"]
         PR["Productor / cooperativa<br/>(PWA o alta asistida)"]
-        TO["Tostador / beneficio<br/>(PWA)"]
+        TO["Procesador o empacadora<br/>(PWA)"]
         TR["Transportista<br/>(PWA + WhatsApp)"]
         OP["Equipo ComercIA<br/>(panel interno)"]
     end
@@ -80,17 +80,20 @@ flowchart TB
 
 ## Actores y roles
 
-Un mismo participante puede tener varios papeles: una cooperativa produce y tuesta; una cafetería compra y a veces tuesta. Por eso el modelo separa **persona** (quien inicia sesión), **organización** (quien vende, compra o transporta) y **rol** (qué hace la organización en la red).
+Un mismo participante puede tener varios papeles: una cooperativa produce y procesa su café; una cafetería compra y a veces tuesta; un procesador compra grano y vende producto terminado. Por eso el modelo separa **persona** (quien inicia sesión), **organización** (quien vende, compra o transporta) y **rol** (qué hace la organización en la red).
 
 | Rol | Qué hace en la app | Nodo en el grafo |
 | --- | --- | --- |
-| Productor | Publica lotes de café (verde o pergamino), recibe pedidos y pagos | Fuente |
-| Tostador o beneficio | Transforma lotes (tueste, molido, empaque) y vende producto terminado | Nodo intermedio de transformación |
+| Productor | Publica lotes de café (pergamino, verde o ya procesado por él), recibe pedidos y pagos | Fuente |
+| Procesador | Compra el grano, hace todo el proceso (tueste, molido, empaque) y vende el producto terminado | Nodo intermedio: destino de una operación y fuente de la siguiente |
+| Empacadora | Compra el café ya listo para empacar, lo empaca y lo vende | Nodo intermedio, igual que el procesador |
 | Centro de acopio o hub | Recibe y consolida lotes; punto de transbordo entre niveles | Nodo intermedio de consolidación |
 | Cafetería | Compra por volumen, con ventana de entrega y pedidos recurrentes | Destino |
 | Consumidor final | Compra paquetes chicos por paquetería | Destino |
 | Transportista | Publica capacidad, rutas habituales y viajes de regreso; acepta tramos | Arista (tramo con costo, capacidad y tiempo) |
 | Operador de ComercIA | Da de alta participantes, valida calidad, revisa rutas y resuelve incidencias | No es nodo |
+
+**Cada etapa la hace el dueño del café; si cambia de manos, hay otra operación.** El productor puede procesar su propio café, venderle el grano a un procesador o vendérselo a un comprador que lo tueste. Una empacadora compra el café antes de empacarlo. No hay un rol que solo tueste ni un pago aparte por tostar (entradas 0041 y 0042).
 
 Una organización puede tener uno o varios roles y una o varias ubicaciones. Una persona puede pertenecer a varias organizaciones (por ejemplo, el representante de una cooperativa).
 
@@ -100,8 +103,9 @@ Primera lista, por actor. Cada caso se vuelve uno o más issues cuando su paso d
 
 | Actor | Casos de uso |
 | --- | --- |
-| Productor o cooperativa | Registrarse con ayuda del operador; publicar lotes con calidad y precio piso; aceptar pedidos; marcar un lote listo para recolección; ver sus pagos y la explicación de cada monto |
-| Tostador o beneficio | Comprar café verde o pergamino a productores; registrar la transformación (tueste, molido, empaque, merma); vender el producto terminado |
+| Productor o cooperativa | Registrarse con ayuda del operador; publicar lotes con calidad y precio piso; si procesa su café, registrar el pergamino usado, la merma y el costo; aceptar pedidos; marcar un lote listo para recolección; ver sus pagos y la explicación de cada monto |
+| Procesador | Comprar café verde o pergamino a productores en una operación; registrar el proceso (tueste, molido, empaque, merma y costo); vender el producto terminado en otra operación |
+| Empacadora | Comprar café listo para empacar; registrar el empaque (merma y costo); vender el producto empacado en otra operación |
 | Cafetería | Buscar lotes por origen y calidad; comprar por volumen con ventana de entrega; repetir pedidos; descargar facturas |
 | Consumidor final | Comprar paquetes a precio publicado; pagar con DiMo, PayPal o tarjeta; seguir su envío; calificar |
 | Transportista | Registrar vehículo y capacidad; publicar rutas habituales y viajes de regreso; aceptar rutas propuestas; registrar recolección y entrega con evidencia; ver sus pagos |
@@ -115,7 +119,7 @@ Cada módulo es un paquete de Python dentro de la misma aplicación FastAPI, con
 | Módulo | Responsabilidad | Notas |
 | --- | --- | --- |
 | Identidad y organizaciones | Registro, inicio de sesión, organizaciones, roles, ubicaciones, verificación (RFC, cuenta del proveedor de pagos) | Alta asistida por operador para productores sin experiencia digital |
-| Catálogo y lotes | Productos, lotes con atributos de calidad (variedad, altura, proceso, humedad, puntaje de taza), inventario y precio piso | El lote es la unidad de trazabilidad: de qué finca, qué tostador, a qué comprador |
+| Catálogo y lotes | Productos, lotes con atributos de calidad (variedad, altura, proceso, humedad, puntaje de taza), inventario y precio piso | El lote es la unidad de trazabilidad: de qué finca, quién lo procesó, a qué comprador |
 | Pedidos | Operaciones, puja y precio publicado, ventana de entrega, estados y cancelaciones | Una operación puede surtirse con lotes de varios vendedores; cada venta tiene uno solo (ver *Pagos*) |
 | Logística | Regiones, hubs, tramos, transportistas, envíos, rutas, prueba de entrega | Arma el problema para el motor y aplica su solución |
 | Precios y reparto | Precio de venta, comisión, flete, precio piso, regla de reparto versionada y explicación de cada pago | Las reglas son públicas y versionadas; cada liquidación guarda qué versión usó |
@@ -209,11 +213,11 @@ erDiagram
 
 | Entidad | Qué guarda | Por qué importa |
 | --- | --- | --- |
-| Persona, Organización, Rol | Quién es quién y qué papel tiene | Una cooperativa puede ser productora y tostadora |
+| Persona, Organización, Rol | Quién es quién y qué papel tiene | Una cooperativa puede ser productora y procesadora |
 | Ubicación, Región | Punto geográfico (PostGIS), horario, tipo (finca, hub, cafetería, domicilio) | Nodos del grafo y unidad de escalamiento |
 | Tramo | Origen, destino, tipo, costo por kg o por viaje, capacidad, tiempo, operador | Aristas del grafo; se calibran con datos reales |
 | Producto, Lote | Tipo de café, presentación, atributos de calidad, cantidad, precio piso, origen | Trazabilidad y confianza del comprador |
-| Transformación | Lote de entrada, lote de salida, merma, costo | Modela el salto pergamino a tostado que muestra el whitepaper |
+| Transformación | Lote de entrada, lote de salida, merma, costo; ambos lotes son del mismo dueño | Modela el salto de pergamino a tostado y permite calcular el piso del productor sobre el pergamino usado |
 | Operación | Comprador, producto, cantidad, precio máximo o publicado, ventana de entrega | Lo que pide el comprador; recorre la máquina de estados |
 | Asignación, Venta | Resultado del clearing; una venta por lote, con su vendedor y su cantidad | Permite surtir una operación con varias cooperativas |
 | Envío, Pierna | Cómo llega la operación; una pierna por tramo y transportista | Red de dos niveles |
@@ -297,7 +301,7 @@ Los eventos del envío se guardan desde el principio con un esquema estable (tip
 
 **Decidido para el piloto (2026-12-26), a validar con el proveedor:**
 
-- **Una venta, un vendedor.** El vendedor es quien entrega el producto (la cooperativa que tuesta o el tostador aliado). Una operación puede juntar ventas de varias cooperativas, cada una con su pago; el piloto puede limitarse a una. Si el tostador le compra al productor, esa es otra operación dentro de la red, con su propio pago.
+- **Una venta, un vendedor.** El vendedor es quien entrega el producto (el productor o la cooperativa, o un procesador o una empacadora que ya compró el café). Una operación puede juntar ventas de varias cooperativas, cada una con su pago; el piloto puede limitarse a una. Cuando un procesador le compra el grano al productor, esa es otra operación dentro de la red, anterior y con su propio pago; ahí se aplica el piso de 1.5 veces.
 - **Varios pagos en el mismo checkout:** uno por vendedor (producto) y uno por transportista (flete). Cada uno es un split 1:1. La comisión de ComercIA se retiene de los pagos de producto. Con un vendedor y un transportista son dos pagos.
 - **Todos o ninguno:** la operación solo se confirma cuando todos los pagos están autorizados; si uno falla, se cancelan los demás. Hay que validar con el proveedor cuántos cargos admite un checkout sin que el comprador repita sus datos.
 - **Fondos retenidos hasta la entrega**, si el proveedor lo permite, para poder reembolsar sin que ComercIA guarde el dinero.
