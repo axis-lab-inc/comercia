@@ -327,7 +327,7 @@ La regla es una: **cada etapa la hace quien es dueño del café en ese momento, 
 
 **La merma no la absorbe el productor sin verlo.** El café pierde peso al procesarse. Por eso el piso de un café procesado por el productor se calcula sobre el pergamino que se usó. Ejemplo ilustrativo: si 100 kg tostados salieron de 125 kg de pergamino y el intermediario paga 60 pesos por kg, el piso es 1.5 × 60 × 125 = 11,250 pesos (112.50 por kg tostado), y no 9,000. A eso se suma el costo de procesar.
 
-**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. Además, cada operación lleva su flete y su comisión, así que una cadena más larga deja menos margen para repartir. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
+**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. El productor no recibe parte de las ventas posteriores: al aceptar el pago por su grano, esa venta queda cerrada (entrada 0044). Su protección es el piso de esa primera venta. Además, cada operación lleva su flete y su comisión, así que una cadena más larga deja menos margen para repartir. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
 
 Este modelo parte del conocimiento de Fozz sobre el proceso. Una búsqueda breve en diciembre de 2026 no encontró en Veracruz y Chiapas un negocio que claramente tueste café ajeno como único servicio; lo que se anuncia como «maquila» puede ser marca blanca, es decir, café propio con la marca del cliente ([ejemplo en Coatepec](https://cieloabiertocafe.com/maquila)). No es una prueba de que no exista: se confirma con las primeras cooperativas.
 
@@ -363,6 +363,7 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [x] Medios de pago: digitales (tarjeta, PayPal, transferencia), sin efectivo; comisión retenida al repartir el pago.
 - [x] Comisión: hipótesis de 10% a 15%, a recalibrar con el margen real de los intermediarios que mida el piloto.
 - [x] El café lo procesa su dueño; si cambia de manos, hay otra operación. No hay un actor que solo tueste, y la empacadora compra el café antes de empacarlo (entrada 0041).
+- [x] El productor que vende su grano no participa en las ventas posteriores de ese café (entrada 0044).
 - [ ] Preguntar a las primeras cooperativas quién procesa y quién empaca su café, cuánto cuesta y cuánta merma tiene.
 - [ ] Contactar a 2 o 3 organizaciones de productores que ya tuesten y vendan directo.
 - [ ] Contactar a 3 a 5 cafeterías de especialidad como primeros compradores.
