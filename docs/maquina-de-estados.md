@@ -2,7 +2,7 @@
 
 > Borrador vivo. Última actualización: 2026-12-26 · Autor de la petición: Fozz.
 > Estado: diseño, sin código. Responde al [issue #10](https://github.com/axis-lab-inc/comercia/issues/10). Contexto en [`docs/context/0048-maquina-de-estados.md`](context/0048-maquina-de-estados.md).
-> Las reglas de precio y comisión están en el [whitepaper](whitepaper.md) (entradas 0038 a 0045, PR #27), y las tablas, en el diseño de la base de datos (PR #14).
+> Las reglas de precio y comisión están en el [whitepaper](whitepaper.md) (el reparto vigente es el de la entrada 0054), y las tablas, en el diseño de la base de datos (PR #14).
 
 ## Resumen
 
@@ -226,7 +226,7 @@ Los excedentes se comparan con números exactos, **antes** de redondear a centav
 
 ### Ejemplo de una ronda
 
-Números ilustrativos, por 100 kg, en MXN. Comisión de 10% y reparto de 50% vendedor, 30% comprador y 20% transportista. Todos venden grano que produjeron.
+Números ilustrativos, por 100 kg, en MXN. Reparto del excedente: 35% comprador, 20% vendedor, 35% transportista y 10% ComercIA. Todos venden grano que produjeron.
 
 | Comprador | Máximo | | Vendedor | Piso | | Flete desde | V1 | V2 | V3 |
 | --- | ---: | --- | --- | ---: | --- | --- | ---: | ---: | ---: |
@@ -234,32 +234,32 @@ Números ilustrativos, por 100 kg, en MXN. Comisión de 10% y reparto de 50% ven
 | C2 | 13,000 | | V2 | 9,600 | | T2 | 1,600 | 1,100 | 1,300 |
 | | | | V3 | 11,800 | | | | | |
 
-Excedente de cada combinación; las negativas no son viables:
+Excedente de cada combinación; la negativa no es viable:
 
 | | V1 con T1 | V1 con T2 | V2 con T1 | V2 con T2 | V3 con T1 | V3 con T2 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C1 | 2,474.23 | 2,061.86 | 1,546.39 | 1,958.76 | −206.19 | −515.46 |
-| C2 | 1,546.39 | 1,134.02 | 618.56 | 1,030.93 | −1,134.02 | −1,443.30 |
+| C1 | 3,800 | 3,400 | 2,900 | 3,300 | 1,200 | 900 |
+| C2 | 2,800 | 2,400 | 1,900 | 2,300 | 200 | −100 |
 
-Hay un empate en el primer lugar, con un excedente total de 3,505.15:
+Hay un empate en el primer lugar, con un excedente total de 6,100:
 
-- C1 con V1 y T1, más C2 con V2 y T2: la menos favorecida tiene 1,030.93.
-- **C1 con V2 y T2, más C2 con V1 y T1:** la menos favorecida tiene 1,546.39. **Gana esta** por la segunda regla.
+- C1 con V1 y T1, más C2 con V2 y T2: la menos favorecida tiene 2,300.
+- **C1 con V2 y T2, más C2 con V1 y T1:** la menos favorecida tiene 2,800. **Gana esta** por la segunda regla.
 
-| Operación | Paga el comprador | Recibe el vendedor | Recibe el transportista | Comisión |
+| Operación | Paga el comprador | Recibe el vendedor | Recibe el transportista | Recibe ComercIA |
 | --- | ---: | ---: | ---: | ---: |
-| C1 – V2 – T2 | 13,412.38 | 10,579.40 | 1,491.75 | 1,341.23 |
-| C2 – V1 – T1 | 12,536.09 | 9,773.22 | 1,509.27 | 1,253.60 |
+| C1 – V2 – T2 | 12,845 | 10,260 | 2,255 | 330 |
+| C2 – V1 – T1 | 12,020 | 9,560 | 2,180 | 280 |
 
-V3 no vende en esta ronda: con su piso, ninguna combinación cubre los costos. Su lote queda disponible para la siguiente.
+V3 no vende en esta ronda: tiene combinaciones viables, pero con su piso dejan menos excedente que las de V1 y V2. Su lote queda disponible para la siguiente.
 
 **Para reproducirlo**, esta es la entrada en JSON, con claves ordenadas, sin espacios y con los montos en centavos:
 
 ```json
-{"cantidad_kg":100,"compradores":{"C1":1400000,"C2":1300000},"fletes":{"T1":{"V1":120000,"V2":150000,"V3":100000},"T2":{"V1":160000,"V2":110000,"V3":130000}},"reparto_pb":{"comprador":3000,"transportista":2000,"vendedor":5000},"tasa_pb":1000,"vendedores":{"V1":900000,"V2":960000,"V3":1180000},"version":"ronda-ejemplo/v1"}
+{"cantidad_kg":100,"compradores":{"C1":1400000,"C2":1300000},"fletes":{"T1":{"V1":120000,"V2":150000,"V3":100000},"T2":{"V1":160000,"V2":110000,"V3":130000}},"reparto_pb":{"comprador":3500,"plataforma":1000,"transportista":3500,"vendedor":2000},"vendedores":{"V1":900000,"V2":960000,"V3":1180000},"version":"ronda-ejemplo/v2"}
 ```
 
-SHA-256 de esa línea en UTF-8: `420ab09a99af7872e495c42858928e725bbfd2aaabc3833743d7bb1e2e882a6b`.
+SHA-256 de esa línea en UTF-8: `f2071f5dd75ed1644abba90ef7eb7ab735ba181c79cfdaea7bf4e0cf50e73cc5`.
 
 **Un riesgo que hay que simular.** Como el comprador recibe parte del excedente, declarar un máximo más bajo que el real puede salirle más barato. A cambio, arriesga perder la compra. No se declara definitivo este mecanismo hasta medir cuánto se puede manipular.
 
@@ -269,7 +269,7 @@ Estas reglas serán las pruebas cuando haya código:
 
 1. Desde cualquier estado se puede llegar a uno final, y de uno final no se sale.
 2. Un comando inválido o repetido no cambia nada.
-3. Lo que paga el comprador es igual a lo que reciben los demás, más la comisión y los reembolsos.
+3. Lo que paga el comprador es igual a lo que reciben los demás, más la parte de ComercIA y los reembolsos.
 4. Nadie recibe menos que su mínimo en una operación liquidada sin ajuste.
 5. Un lote nunca tiene reservado más de lo que hay.
 6. Expirar o cancelar siempre libera el café y el transporte.
