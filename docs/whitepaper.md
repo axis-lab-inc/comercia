@@ -128,21 +128,29 @@ En una combinación elemental participan un comprador j, un productor i, un tran
 - a_i: precio piso del productor. Por la condición de entrada de «Comisión de ComercIA», a_i ≥ 1.5 · p_i^int, donde p_i^int es lo que le pagaría el intermediario local por la misma cantidad. Si el productor declara un piso mayor, se usa el suyo.
 - q_k: cotización del transportista, que es también su remuneración mínima.
 - t_l: costo de transformación (tostado, molido, empaque); vale 0 si el pedido no lo requiere.
-- τ_j: tasa de comisión de ComercIA (hipótesis de 10% a 15%), más baja para cafeterías que para consumidor final. La comisión es τ_j · b_j y se retiene al repartir el pago.
+- τ_j: tasa de comisión de ComercIA (hipótesis de 10% a 15%), más baja para cafeterías que para consumidor final. Se cobra sobre P_j, lo que el comprador paga de verdad (no sobre su máximo b_j), y se retiene al repartir el pago.
 
-La combinación es económicamente viable cuando lo que queda después de la comisión cubre los pisos de todos:
+La combinación es económicamente viable cuando, aun pagando el comprador su máximo, lo que queda después de la comisión cubre los pisos de todos:
 
 ```math
 (1-\tau_j)\, b_j \ge a_i + t_l + q_k
 ```
 
-además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. Su excedente es:
+además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. El excedente S se reparte con las fracciones β_p (productor), β_c (comprador) y β_t (transportista), que suman 1. La parte del comprador es un descuento sobre su máximo, así que paga:
 
 ```math
-S_{ijkl} = (1-\tau_j)\, b_j - (a_i + t_l + q_k)
+P_j = b_j - \beta_c\, S_{ijkl}
 ```
 
-La parte de ComercIA ya está en la comisión, así que S se reparte entre productor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
+Como la comisión es τ_j · P_j, y P_j depende de S, el excedente que cuadra la cuenta es:
+
+```math
+S_{ijkl} = \frac{(1-\tau_j)\, b_j - (a_i + t_l + q_k)}{1 - \tau_j\, \beta_c}
+```
+
+Con eso, lo que paga el comprador es exactamente la suma de lo que reciben los demás: P_j = a_i + t_l + q_k + (β_p + β_t) · S + τ_j · P_j. El signo de S es el de la condición de viabilidad. En centavos se redondean hacia abajo el descuento, la comisión y la parte del transportista, y el productor recibe el resto, para que la cuenta siempre cierre.
+
+La parte de ComercIA ya está en la comisión, así que S se reparte solo entre productor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
 
 La combinación elemental es una simplificación: con consolidación de cargas (paso 6 del flujo), una ruta lleva lotes de varios productores a varios compradores, y el clearing elige conjuntos de combinaciones que comparten capacidad. Esa generalización se diseña en el issue #10.
 
@@ -308,7 +316,7 @@ No hay un dato público confiable del margen exacto de los intermediarios del ca
 
 **Propuesta de comisión (hipótesis a validar, no un dato):**
 
-- **10% a 15% del precio de venta**, retenido al repartir el pago. Sobre el ejemplo de 170 pesos por kg, ComercIA recibiría de 17 a 25 pesos por kg.
+- **10% a 15% del precio de venta**, entendido como lo que el comprador paga de verdad, y retenido al repartir el pago. Sobre el ejemplo de 170 pesos por kg, ComercIA recibiría de 17 a 25 pesos por kg.
 - **Condición de entrada:** que el productor reciba al menos 1.5 veces lo que le pagaría el intermediario local por la misma cantidad de café. Si con la comisión no se cumple, se baja la comisión en esa ruta o no se vende por ComercIA.
 - **Comisión más baja para cafeterías** (pedidos grandes, menos costo por pedido) y más alta para consumidor final (paquetes chicos).
 
@@ -340,5 +348,6 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [ ] ¿El whitepaper es para inversionistas, para una convocatoria pública o académica, o para validar la idea?
 - [ ] Validar con un contador las retenciones de ISR e IVA para café y transporte.
 - [x] Negociación: puja combinatoria restringida para compradores de volumen; el consumidor final compra a precio publicado (hipótesis, entradas 0016 y 0017).
+- [x] La comisión se calcula sobre lo que el comprador paga, no sobre su precio máximo (entrada 0038).
 - [ ] ¿Qué mecanismo de clearing inicial (pujas selladas por ronda, regla de pago, desempates)? Se decide con simulaciones, issue #10.
 - [ ] ¿Qué porcentajes fijos reparten el excedente S entre productor, comprador y transportista en el piloto?
