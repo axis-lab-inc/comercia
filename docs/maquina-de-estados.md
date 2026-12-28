@@ -215,13 +215,15 @@ El estado actual siempre se puede reconstruir leyendo los eventos en orden. Si n
 - Se cumplen calidad, ubicación y ventanas de tiempo.
 - El comprador no paga más de su máximo; el vendedor no recibe menos que su piso más su costo de procesar, y el transportista, no menos que su cotización.
 
-**Desempate, en este orden** (la tercera regla está decidida; las demás son propuesta):
+**Desempate, en este orden** (la segunda y la tercera están decididas; las demás son propuesta):
 
 1. mayor excedente total;
-2. más ventas (propuesta, entrada 0055);
+2. más ventas (decidido por Fozz, entrada 0056);
 3. mayor excedente de la combinación menos favorecida, para repartir mejor;
 4. las operaciones publicadas primero;
 5. el identificador menor.
+
+**Cómo se compara la antigüedad (propuesta, entrada 0056).** Cuenta la fecha UTC en que cada comprador publicó su operación. En cada opción se ordenan las fechas de los compradores que sí compran, de la más antigua a la más reciente, y se comparan una por una: gana la primera que tenga una fecha anterior. Si todas son iguales, decide el identificador. El orden en que llegan los datos nunca cambia el resultado.
 
 Los excedentes se comparan con números exactos, **antes** de redondear a centavos. Si se redondea primero, un centavo podría decidir un empate.
 
@@ -264,6 +266,8 @@ SHA-256 de esa línea en UTF-8: `f2071f5dd75ed1644abba90ef7eb7ab735ba181c79cfdae
 
 **Un riesgo que hay que simular.** Como el comprador recibe parte del excedente, declarar un máximo más bajo que el real puede salirle más barato. A cambio, arriesga perder la compra. Una primera simulación con datos inventados lo confirma: al comprador le conviene rebajar entre 5% y 10%, y si todos rebajan 10% se cierra cerca de una cuarta parte menos de ventas (entrada 0055, [issue #31](https://github.com/axis-lab-inc/comercia/issues/31)). No se declara definitivo este mecanismo hasta corregirlo.
 
+**Regla recomendada, pendiente de decisión (entrada 0057): precio de corte con margen de 5%.** El comprador paga el máximo más bajo con el que habría ganado, que depende de los demás y no de lo que él declaró; nunca menos que piso + flete + 5%. Lo que paga sobre piso + flete se divide entre vendedor, transportista y ComercIA en proporción 20/35/10. Así, declarar menos no le conviene. No corrige que un vendedor infle su piso, y cambia el 35% del comprador que fijó la 0054. Mientras no se decida, sigue vigente el reparto 35/20/35/10.
+
 ## Qué debe cumplirse siempre
 
 Estas reglas serán las pruebas cuando haya código:
@@ -288,5 +292,5 @@ Las preguntas para el proveedor de pagos, y qué depende de cada una, están en 
 - [ ] Validar con el proveedor el reembolso parcial y cuándo llega el dinero al productor.
 - [ ] Confirmar los plazos y reglas marcados como propuesta.
 - [ ] Decidir qué pasa cuando cancela una de varias cooperativas. El piloto usa una, así que no lo bloquea.
-- [ ] Simular el clearing y el riesgo de manipulación (con Octavio).
+- [ ] Decidir la regla de precio con la comparación de la entrada 0057, y buscar cómo evitar que los vendedores inflen su piso (con Octavio).
 - [ ] Revisar con un abogado las reglas de cancelación y reclamo para consumidores finales, por la protección al consumidor en México.

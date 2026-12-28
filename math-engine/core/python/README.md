@@ -15,7 +15,11 @@ python3 -m puja resolver puja/ejemplos/ronda.json
 # Medir qué pasa si un comprador declara menos de lo que pagaría
 python3 -m puja simular
 
+# Comparar reglas de precio (cerca de 40 segundos; usa varios procesadores)
+python3 -m puja comparar
+
 # Otras opciones
+python3 -m puja comparar --rondas 300 --semilla 7
 python3 -m puja resolver puja/ejemplos/ronda.json --json
 python3 -m puja simular --reparto 30/40/20/10 --rondas 2000 --semilla 7
 
@@ -33,6 +37,8 @@ Para probar tu propia ronda, copia `puja/ejemplos/ronda.json` y cambia los monto
 | --- | --- |
 | `puja/motor.py` | Valida la ronda, elige la asignación ganadora y reparte el excedente |
 | `puja/simulacion.py` | Genera rondas inventadas y mide la rebaja del máximo |
+| `puja/reglas.py` | Reglas de precio alternativas: `corte` y `orden`, con o sin margen mínimo |
+| `puja/comparacion.py` | Compara las reglas sobre las mismas rondas: quién gana al mentir y qué pasa si todos lo hacen |
 | `puja/__main__.py` | Línea de comandos |
 | `tests/test_puja.py` | Pruebas |
 
@@ -40,5 +46,6 @@ Para probar tu propia ronda, copia `puja/ejemplos/ronda.json` y cambia los monto
 
 - Cada comprador compra un lote a un vendedor con un transportista, y cada uno participa en una sola venta.
 - Los montos se generan al azar de manera uniforme. Los resultados comparan reglas; **no predicen precios ni ingresos**.
-- Vendedores y transportistas declaran sus montos reales.
-- Falta el desempate por antigüedad, porque la entrada no trae fechas.
+- En `simular`, vendedores y transportistas declaran sus montos reales. En `comparar` también pueden inflarlos.
+- Mentir es mover el monto un porcentaje fijo, de 0% a 30%, igual en todas las rondas. No hay acuerdos entre actores.
+- El desempate por antigüedad solo se aplica si la ronda trae el campo opcional `publicadas`, con la fecha UTC en que cada comprador publicó su operación: `"publicadas": {"C1": "2026-12-28T15:00:00Z", "C2": "2026-12-28T16:00:00Z"}`. La ronda de ejemplo y la simulación no lo usan.
