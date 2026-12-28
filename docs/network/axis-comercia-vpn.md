@@ -78,6 +78,20 @@ MongoDB Change Streams requieren replica set o clúster fragmentado compatible. 
 - La frase es de un solo uso y tiene expiración corta.
 - Nunca se escribe en GitHub, archivos versionados, argumentos de proceso, logs o métricas.
 
+### Excepción v2: seis valores propios (decisión del usuario, 0026)
+
+Por decisión del usuario, el broker también acepta el esquema `axis-comercia-enrollment/v2`. Ahí los seis valores los elige el usuario, no un CSPRNG, y se guardan en un archivo numerado `1:` … `6:`. Esto **se aparta** de dos requisitos de arriba: que la frase la genere un CSPRNG y que nunca se escriba en un archivo.
+
+Medidas que compensan la excepción, según la entrada 0029:
+
+- cada valor tiene al menos 6 caracteres y 2 tipos de caracteres, y los seis son distintos;
+- la fuerza total estimada es de al menos 72 bits, igual que v1. La estimación es una cota superior, longitud × log2 del alfabeto usado, y no detecta patrones humanos;
+- el archivo es `0600` de root, o tiene ACL solo para Administradores y SYSTEM, y se borra al consumir la solicitud;
+- el admin lo importa en local, sin red y sin imprimirlo;
+- siguen valiendo los 3 intentos, la caducidad de 10 minutos y el verificador cifrado.
+
+El esquema v1, con palabras generadas por CSPRNG, sigue siendo el recomendado.
+
 ### SHA-256 solicitado
 
 Cadena canónica:
