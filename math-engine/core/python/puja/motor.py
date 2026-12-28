@@ -1,12 +1,13 @@
 """Resuelve una ronda de puja probando todas las combinaciones.
 
-Reglas: docs/whitepaper.md y docs/maquina-de-estados.md (entradas 0048, 0050 y 0054).
+Reglas: docs/whitepaper.md y docs/maquina-de-estados.md (entradas 0048, 0050, 0054 y 0056).
 Los montos son enteros en centavos y los porcentajes, puntos base (35% = 3500).
 """
 
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import datetime
 
 PARTES = {"comprador", "vendedor", "transportista", "plataforma"}
 MAX_POR_LADO = 5  # la búsqueda es exhaustiva: con más actores tarda demasiado
@@ -33,6 +34,13 @@ def _monto(valor, nombre):
         raise RondaInvalida(f"{nombre} debe ser un entero en centavos, mayor o igual a 0")
 
 
+def _fecha(valor, nombre):
+    try:
+        return datetime.strptime(valor, "%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        raise RondaInvalida(f"{nombre} debe ser una fecha UTC como 2026-12-28T15:00:00Z") from None
+
+
 def validar(ronda):
     try:
         compradores, vendedores = ronda["compradores"], ronda["vendedores"]
@@ -56,6 +64,11 @@ def validar(ronda):
             if vendedor not in vendedores:
                 raise RondaInvalida(f"{transportista} cotiza a un vendedor desconocido: {vendedor}")
             _monto(monto, f"{transportista}-{vendedor}")
+    if "publicadas" in ronda:
+        if set(ronda["publicadas"]) != set(compradores):
+            raise RondaInvalida("publicadas debe tener una fecha por cada comprador, sin sobrantes")
+        for comprador, fecha in ronda["publicadas"].items():
+            _fecha(fecha, f"publicadas.{comprador}")
 
 
 def repartir(maximo, piso, flete, reparto):
@@ -101,13 +114,24 @@ def resolver(ronda):
     """Elige la asignación ganadora y devuelve sus ventas.
 
     Orden: mayor excedente total, más ventas, mayor excedente de la venta menos
-    favorecida e identificador menor. Falta el criterio de antigüedad: la entrada no trae fechas.
+    favorecida, operaciones publicadas primero e identificador menor.
+
+    Antigüedad: se ordenan las fechas de publicación de los compradores que sí compran, de
+    la más antigua a la más reciente, y se comparan una por una. Si la ronda no trae
+    "publicadas", ese criterio se omite.
     """
     validar(ronda)
+    fechas = {c: _fecha(f, c) for c, f in ronda.get("publicadas", {}).items()}
 
     def prioridad(asignacion):
         excedentes = [o[3] for o in asignacion]
-        return (-sum(excedentes), -len(excedentes), -min(excedentes, default=0), [o[:3] for o in asignacion])
+        return (
+            -sum(excedentes),
+            -len(excedentes),
+            -min(excedentes, default=0),
+            sorted(fechas[o[0]] for o in asignacion) if fechas else [],
+            [o[:3] for o in asignacion],
+        )
 
     ventas = []
     for c, v, t, excedente in min(_asignaciones(ronda), key=prioridad):
