@@ -215,13 +215,15 @@ El estado actual siempre se puede reconstruir leyendo los eventos en orden. Si n
 - Se cumplen calidad, ubicación y ventanas de tiempo.
 - El comprador no paga más de su máximo; el vendedor no recibe menos que su piso más su costo de procesar, y el transportista, no menos que su cotización.
 
-**Desempate, en este orden** (la tercera regla está decidida; las demás son propuesta):
+**Desempate, en este orden** (la segunda y la tercera están decididas; las demás son propuesta):
 
 1. mayor excedente total;
-2. más ventas (propuesta, entrada 0055);
+2. más ventas (decidido por Fozz, entrada 0056);
 3. mayor excedente de la combinación menos favorecida, para repartir mejor;
 4. las operaciones publicadas primero;
 5. el identificador menor.
+
+**Cómo se compara la antigüedad (propuesta, entrada 0056).** Cuenta la fecha UTC en que cada comprador publicó su operación. En cada opción se ordenan las fechas de los compradores que sí compran, de la más antigua a la más reciente, y se comparan una por una: gana la primera que tenga una fecha anterior. Si todas son iguales, decide el identificador. El orden en que llegan los datos nunca cambia el resultado.
 
 Los excedentes se comparan con números exactos, **antes** de redondear a centavos. Si se redondea primero, un centavo podría decidir un empate.
 

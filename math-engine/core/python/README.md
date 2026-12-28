@@ -41,4 +41,4 @@ Para probar tu propia ronda, copia `puja/ejemplos/ronda.json` y cambia los monto
 - Cada comprador compra un lote a un vendedor con un transportista, y cada uno participa en una sola venta.
 - Los montos se generan al azar de manera uniforme. Los resultados comparan reglas; **no predicen precios ni ingresos**.
 - Vendedores y transportistas declaran sus montos reales.
-- Falta el desempate por antigüedad, porque la entrada no trae fechas.
+- El desempate por antigüedad solo se aplica si la ronda trae el campo opcional `publicadas`, con la fecha UTC en que cada comprador publicó su operación: `"publicadas": {"C1": "2026-12-28T15:00:00Z", "C2": "2026-12-28T16:00:00Z"}`. La ronda de ejemplo y la simulación no lo usan.

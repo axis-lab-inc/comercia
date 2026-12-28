@@ -102,6 +102,8 @@ class Reglas(unittest.TestCase):
             "monto con decimales": lambda r: r["compradores"].update(C1=1.5),
             "flete a vendedor desconocido": lambda r: r["fletes"]["T1"].update(V9=1),
             "campo faltante": lambda r: r.pop("fletes"),
+            "falta la fecha de un comprador": lambda r: r.update(publicadas={"C1": "2026-12-28T10:00:00Z"}),
+            "fecha sin formato UTC": lambda r: r.update(publicadas={"C1": "2026-12-28", "C2": "2026-12-28"}),
             "demasiados actores": lambda r: r["compradores"].update({f"X{i}": 1 for i in range(6)}),
         }
         for nombre, cambiar in cambios.items():
@@ -110,6 +112,93 @@ class Reglas(unittest.TestCase):
                 cambiar(ronda)
                 with self.assertRaises(RondaInvalida):
                     resolver(ronda)
+
+
+def ronda_4000():
+    """Una venta de 4,000 MXN (C1-V2-T1) contra dos de 1,800 y 2,200 (C1-V2-T2 y C2-V1-T1)."""
+    return {
+        "compradores": {"C1": 1_000_000, "C2": 950_000},
+        "vendedores": {"V1": 600_000, "V2": 500_000},
+        "fletes": {"T1": {"V1": 130_000, "V2": 100_000}, "T2": {"V2": 320_000}},
+        "reparto_pb": REPARTO,
+    }
+
+
+def combinaciones(ronda):
+    return [(v.comprador, v.vendedor, v.transportista) for v in resolver(ronda)]
+
+
+class Desempate(unittest.TestCase):
+    """Casos pedidos en la revisión del PR #32 (entrada 0056)."""
+
+    DOS_VENTAS = [("C1", "V2", "T2"), ("C2", "V1", "T1")]
+
+    def test_4000_contra_4000_ganan_dos_ventas(self):
+        self.assertEqual(combinaciones(ronda_4000()), self.DOS_VENTAS)
+        self.assertEqual([v.excedente for v in resolver(ronda_4000())], [180_000, 220_000])
+
+    def test_4001_contra_4000_gana_el_mayor_excedente(self):
+        ronda = ronda_4000()
+        ronda["fletes"]["T1"]["V2"] -= 100  # 1 MXN
+        self.assertEqual(combinaciones(ronda), [("C1", "V2", "T1")])
+
+    def test_mismas_ventas_decide_la_menos_favorecida(self):
+        # Quedan dos opciones de dos ventas: 1,800 + 2,200 y 2,700 + 1,300.
+        # Por identificador ganaría la segunda, que empieza con C1-V1.
+        ronda = ronda_4000()
+        del ronda["fletes"]["T1"]["V2"]
+        self.assertEqual(combinaciones(ronda), self.DOS_VENTAS)
+
+    def ronda_antiguedad(self, **publicadas):
+        return {
+            "compradores": {"C1": 1_000, "C2": 1_000, "C3": 1_000},
+            "vendedores": {"V1": 500, "V2": 500},
+            "fletes": {"T1": {"V1": 100}, "T2": {"V2": 100}},
+            "reparto_pb": REPARTO,
+            "publicadas": {c: f"2026-12-28T{hora}:00:00Z" for c, hora in publicadas.items()},
+        }
+
+    def test_antiguedad_ganan_las_publicadas_primero(self):
+        ronda = self.ronda_antiguedad(C1="12", C2="10", C3="11")
+        self.assertEqual([c for c, _, _ in combinaciones(ronda)], ["C2", "C3"])
+
+    def test_antiguedad_si_empata_la_primera_decide_la_siguiente(self):
+        ronda = self.ronda_antiguedad(C1="10", C2="12", C3="11")
+        self.assertEqual([c for c, _, _ in combinaciones(ronda)], ["C1", "C3"])
+
+    def test_misma_antiguedad_decide_el_identificador(self):
+        ronda = self.ronda_antiguedad(C1="10", C2="10", C3="10")
+        self.assertEqual(combinaciones(ronda), [("C1", "V1", "T1"), ("C2", "V2", "T2")])
+
+    def test_la_antiguedad_no_le_gana_al_excedente(self):
+        ronda = self.ronda_antiguedad(C1="10", C2="11", C3="12")
+        ronda["compradores"].update(C2=1_001, C3=1_001)
+        self.assertEqual([c for c, _, _ in combinaciones(ronda)], ["C2", "C3"])
+
+    def test_permutar_las_entradas_no_cambia_el_resultado(self):
+        azar = random.Random(56)
+
+        def revolver(dato):
+            if not isinstance(dato, dict):
+                return dato
+            claves = list(dato)
+            azar.shuffle(claves)
+            return {k: revolver(dato[k]) for k in claves}
+
+        for i in range(200):
+            # Montos muy redondos, para que haya muchos empates.
+            vendedores = {f"V{n}": azar.choice([500, 600]) for n in range(1, 4)}
+            ronda = {
+                "compradores": {f"C{n}": azar.choice([800, 900]) for n in range(1, 4)},
+                "vendedores": vendedores,
+                "fletes": {f"T{n}": {v: azar.choice([100, 200]) for v in vendedores} for n in range(1, 4)},
+                "reparto_pb": REPARTO,
+            }
+            if i % 2:
+                ronda["publicadas"] = {c: f"2026-12-28T1{azar.randrange(3)}:00:00Z" for c in ronda["compradores"]}
+            esperado = resolver(ronda)
+            for _ in range(5):
+                self.assertEqual(resolver(revolver(ronda)), esperado)
 
 
 class Simulacion(unittest.TestCase):
