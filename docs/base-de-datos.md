@@ -1,7 +1,7 @@
 # Base de datos de la aplicación ComercIA
 
 > Borrador vivo. Última actualización: 2026-12-26 · Autor de la petición: Fozz.
-> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md), [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md), [`0043-procesador-y-origen-del-lote.md`](context/0043-procesador-y-origen-del-lote.md), [`0047-comision-encadenada-en-la-base.md`](context/0047-comision-encadenada-en-la-base.md) y [`0049-transiciones-alineadas.md`](context/0049-transiciones-alineadas.md).
+> Estado: diseño, sin código ni migraciones escritas. Contexto del cambio en [`docs/context/0019-diseno-base-de-datos.md`](context/0019-diseno-base-de-datos.md), [`0020-diagrama-base-de-datos.md`](context/0020-diagrama-base-de-datos.md), [`0040-varias-cooperativas-y-comision.md`](context/0040-varias-cooperativas-y-comision.md), [`0043-procesador-y-origen-del-lote.md`](context/0043-procesador-y-origen-del-lote.md), [`0047-comision-encadenada-en-la-base.md`](context/0047-comision-encadenada-en-la-base.md), [`0049-transiciones-alineadas.md`](context/0049-transiciones-alineadas.md) y [`0054-reparto-35-20-35-10.md`](context/0054-reparto-35-20-35-10.md).
 > Parte de la arquitectura propuesta en el PR #13 (`docs/architecture.md`, entrada 0018) y de la máquina de estados del mercado B2B (PR #11 y #12, entradas 0016 y 0017, issue #10).
 
 ## Resumen
@@ -87,7 +87,7 @@ flowchart LR
         operacion["<b>operacion</b><br/>id PK<br/>modalidad (PUJA / PRECIO_PUBLICADO)<br/>comprador_id FK · producto_id FK<br/>destino_ubicacion_id FK · ronda_id FK<br/>cantidad_g · precio_maximo_centavos_kg<br/>ventana_entrega · <b>estado</b>"]:::c
         ronda["<b>ronda</b><br/>id PK<br/>region_id FK<br/>abre_en · cierra_en · estado"]:::t
         oferta["<b>oferta</b> (sellada)<br/>id PK<br/>ronda_id FK · lote_id FK<br/>cantidad_g · precio_piso_centavos_kg"]:::t
-        asignacion["<b>asignacion</b><br/>id PK<br/>operacion_id FK · corrida_motor_id FK<br/>totales: b · a · t · q · τ<br/>precio final · comision<br/>excedente S y su reparto<br/>regla_comision_id · regla_reparto_id"]:::c
+        asignacion["<b>asignacion</b><br/>id PK<br/>operacion_id FK · corrida_motor_id FK<br/>totales: b · a · t · q<br/>precio final<br/>excedente S y sus cuatro partes<br/>regla_reparto_id"]:::c
         venta["<b>venta</b> (una por lote)<br/>id PK<br/>asignacion_id FK · lote_id FK<br/>oferta_id FK · vendedor_id FK<br/>cantidad_g · piso · excedente · comision"]:::c
         asig_flete["<b>asignacion_flete</b><br/>id PK<br/>asignacion_id FK · cotizacion_id FK<br/>transportista_id FK<br/>flete · excedente"]:::c
     end
@@ -274,17 +274,17 @@ La tabla de rutas del motor (`logistica.ruta` y `ruta_parada`) se agrega cuando 
 | `operacion` | `id`, `folio` (legible, `OP-2026-000123`), `modalidad` (`PUJA`, `PRECIO_PUBLICADO`), `comprador_id` → `organizacion`, `producto_id`, `cantidad_g`, `calidad_minima jsonb`, `destino_ubicacion_id`, `ventana_entrega tstzrange`, `precio_maximo_centavos_kg` (la b_j del whitepaper; en `PRECIO_PUBLICADO` es el precio publicado), `ronda_id` (nulo hasta entrar a una), `estado`, `vence_en` (cuándo vence el plazo del estado actual), `regla_plazos_id` → `reglas.regla_version` | La unidad que recorre la máquina de estados. B2B puja; el consumidor final compra a precio publicado (entrada 0017) |
 | `ronda` | `id`, `region_id`, `abre_en`, `cierra_en`, `estado` (`ABIERTA`, `CERRADA`, `EN_CLEARING`, `RESUELTA`, `DESIERTA`), `regla_clearing_id` → `reglas.regla_version` | Puja sellada por ronda (whitepaper, «Mercado B2B») |
 | `oferta` | `id`, `ronda_id`, `lote_id`, `cantidad_g`, `precio_piso_centavos_kg` (la a_i), `estado` (`ENVIADA`, `ASIGNADA`, `NO_ASIGNADA`, `RETIRADA`), `enviada_en` | Sellada: la API no la muestra a nadie más hasta `ronda.cierra_en` |
-| `asignacion` | `id`, `ronda_id` (nulo a precio publicado), `operacion_id`, `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los **totales** en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t, que recupera el vendedor), `flete_centavos` (q), `tasa_comision_pb` (τ), `precio_final_centavos` (lo que paga el comprador), `costo_previo_centavos` (lo que los vendedores pagaron antes por ese café; 0 si lo produjeron), `comision_centavos`, `excedente_centavos` (S), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_comision_id`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing para una operación, con toda la cuenta. `CHECK` de cuadre: `precio_final = piso + transformacion + flete + excedente_productor + excedente_transportista + comision` y `precio_final = venta − excedente_comprador`, con partes no negativas. La comisión es τ × (`precio_final` − `costo_previo`), nunca menor que cero. Índice único parcial: una sola asignación `ACEPTADA` por operación |
-| `venta` | `id`, `asignacion_id`, `lote_id` → `catalogo.lote`, `oferta_id` (nulo a precio publicado), `vendedor_id` → `organizacion`, `cantidad_g`, `piso_centavos`, `transformacion_centavos` (costo de procesar, para el mismo vendedor), `excedente_centavos`, `costo_previo_centavos`, `comision_centavos` | Un lote que surte la operación, con un solo vendedor. Varias filas = varias cooperativas. `UNIQUE (asignacion_id, lote_id)`. El excedente se prorratea por cantidad, y la comisión, según la base de cada venta (su parte del precio menos su `costo_previo`); los centavos sobrantes van a la primera venta por `id` |
+| `asignacion` | `id`, `ronda_id` (nulo a precio publicado), `operacion_id`, `corrida_motor_id` (nulo si la hizo el operador), `cantidad_g`, y los **totales** en centavos: `venta_centavos` (b), `piso_productor_centavos` (a), `transformacion_centavos` (t, que recupera el vendedor), `flete_centavos` (q), `precio_final_centavos` (lo que paga el comprador), `excedente_centavos` (S), `comision_centavos` (la parte de ComercIA), `excedente_productor_centavos`, `excedente_comprador_centavos`, `excedente_transportista_centavos`, `regla_reparto_id`, `explicacion jsonb`, `estado` (`PROPUESTA`, `ACEPTADA`, `RECHAZADA`, `REEMPLAZADA`) | El resultado del clearing para una operación, con toda la cuenta. `CHECK` de cuadre: `precio_final = piso + transformacion + flete + excedente_productor + excedente_transportista + comision` y `precio_final = venta − excedente_comprador`, con partes no negativas. La suma de las cuatro partes es `excedente_centavos`. Índice único parcial: una sola asignación `ACEPTADA` por operación |
+| `venta` | `id`, `asignacion_id`, `lote_id` → `catalogo.lote`, `oferta_id` (nulo a precio publicado), `vendedor_id` → `organizacion`, `cantidad_g`, `piso_centavos`, `transformacion_centavos` (costo de procesar, para el mismo vendedor), `excedente_centavos` (la parte del vendedor), `comision_centavos` | Un lote que surte la operación, con un solo vendedor. Varias filas = varias cooperativas. `UNIQUE (asignacion_id, lote_id)`. El excedente y la parte de ComercIA se prorratean por cantidad; los centavos sobrantes van a la primera venta por `id` |
 | `asignacion_flete` | `id`, `asignacion_id`, `cotizacion_id` → `logistica.cotizacion_flete`, `transportista_id` → `organizacion`, `flete_centavos`, `excedente_centavos` | Lo que cobra cada transportista. Varias filas = varios transportistas. `UNIQUE (asignacion_id, cotizacion_id)`. El excedente se prorratea por flete, con la misma regla de centavos |
 
 ### `reglas`
 
 | Tabla | Columnas | Notas |
 | --- | --- | --- |
-| `regla_version` | `id`, `tipo` (`COMISION`, `REPARTO`, `CLEARING`, `PLAZOS`, `FISCAL`), `version` (`COMISION-V.001`), `parametros jsonb`, `sha256` (del JSON canónico de `parametros`), `vigente_desde`, `vigente_hasta`, `publicada_por` | Inmutable. Reglas públicas y versionadas; cada asignación y liquidación guarda qué versión usó. El hash sigue la idea del contrato SHA-256 de la entrada 0007 |
+| `regla_version` | `id`, `tipo` (`PISO`, `REPARTO`, `CLEARING`, `PLAZOS`, `FISCAL`), `version` (`REPARTO-V.001`), `parametros jsonb`, `sha256` (del JSON canónico de `parametros`), `vigente_desde`, `vigente_hasta`, `publicada_por` | Inmutable. Reglas públicas y versionadas; cada asignación y liquidación guarda qué versión usó. El hash sigue la idea del contrato SHA-256 de la entrada 0007 |
 
-Ejemplos de `parametros`: comisión `{"tasa_pb": {"COMPRADOR_VOLUMEN": 1000, "CONSUMIDOR": 1500}}`; reparto `{"productor_pb": 5000, "comprador_pb": 3000, "transportista_pb": 2000}`; piso `{"multiplo_linea_base_pb": 15000}`. Los valores del piloto están por definir (pendiente de la entrada 0017).
+Ejemplos de `parametros`: reparto `{"comprador_pb": 3500, "productor_pb": 2000, "transportista_pb": 3500, "plataforma_pb": 1000}`; piso `{"multiplo_linea_base_pb": 15000}`. El reparto del piloto está decidido en la entrada 0054.
 
 ### `pagos`
 
@@ -385,12 +385,11 @@ Datos de partida:
 - La cooperativa ofrece su lote a 90 MXN/kg (a = 9,000 MXN por 100 kg).
 - La cafetería está dispuesta a pagar hasta 140 MXN/kg (b = 14,000 MXN).
 - El transportista cotiza 12 MXN/kg (q = 1,200 MXN). No hay transformación (t = 0): la cafetería compra el grano.
-- Comisión para compradores de volumen: 10% (τ = 1000 pb) sobre lo que pague la cafetería.
-- Reparto del excedente (hipótesis): 50% productor, 30% comprador, 20% transportista.
+- Reparto del excedente: 35% comprador, 20% productor, 35% transportista y 10% ComercIA. No hay comisión sobre el precio.
 
-Viabilidad: (1 − 0.10) × 14,000 = 12,600 ≥ 9,000 + 0 + 1,200 = 10,200. Sí.
+Viabilidad: 14,000 ≥ 9,000 + 0 + 1,200 = 10,200. Sí.
 
-La comisión se cobra sobre lo que la cafetería paga de verdad, no sobre su máximo (entrada 0038). Por eso el excedente es S = (12,600 − 10,200) / (1 − 0.10 × 0.30) = 2,474.22 MXN. El descuento, la comisión y la parte del transportista se redondean hacia abajo al centavo; el productor recibe el resto.
+El excedente es S = 14,000 − 10,200 = 3,800 MXN. El descuento, la parte del transportista y la de ComercIA se redondean hacia abajo al centavo; el productor recibe el resto.
 
 | # | Paso del flujo | Qué hace la app | Filas que se escriben | Estado |
 | --- | --- | --- | --- | --- |
@@ -416,31 +415,31 @@ Cada fila de estado de la tabla deja además un `auditoria.evento` y, si alguien
 | Concepto | MXN | Centavos |
 | --- | ---: | ---: |
 | Venta al precio máximo (b) | 14,000.00 | 1,400,000 |
-| Precio final (b menos la parte del comprador) | 13,257.74 | 1,325,774 |
-| Comisión ComercIA (10% del precio final) | 1,325.77 | 132,577 |
+| Precio final (b menos la parte del comprador) | 12,670.00 | 1,267,000 |
 | Piso del productor (a) | 9,000.00 | 900,000 |
 | Flete (q) | 1,200.00 | 120,000 |
-| Excedente repartido (suma de las tres partes) | 2,474.23 | 247,423 |
-| Parte del productor (50%, más el centavo de redondeo) | 1,237.13 | 123,713 |
-| Parte del comprador (30%, descuento) | 742.26 | 74,226 |
-| Parte del transportista (20%) | 494.84 | 49,484 |
+| Excedente (S) | 3,800.00 | 380,000 |
+| Parte del productor (20%) | 760.00 | 76,000 |
+| Parte del comprador (35%, descuento) | 1,330.00 | 133,000 |
+| Parte del transportista (35%) | 1,330.00 | 133,000 |
+| Parte de ComercIA (10%) | 380.00 | 38,000 |
 
 **Lo que paga y recibe cada quien:**
 
 | Actor | Cálculo | MXN |
 | --- | --- | ---: |
-| Cafetería paga | 14,000 − 742.26 | 13,257.74 |
-| Cooperativa recibe (antes de retenciones) | 9,000 + 1,237.13 | 10,237.13 (102.37 MXN/kg, 1.7 veces lo del intermediario) |
-| Transportista recibe (antes de retenciones) | 1,200 + 494.84 | 1,694.84 |
-| ComercIA retiene | 10% de 13,257.74 | 1,325.77 |
-| Comprobación | 10,237.13 + 1,694.84 + 1,325.77 | 13,257.74 |
+| Cafetería paga | 14,000 − 1,330 | 12,670.00 |
+| Cooperativa recibe (antes de retenciones) | 9,000 + 760 | 9,760.00 (97.60 MXN/kg, 1.6 veces lo del intermediario) |
+| Transportista recibe (antes de retenciones) | 1,200 + 1,330 | 2,530.00 |
+| ComercIA retiene | 10% de 3,800 | 380.00 |
+| Comprobación | 9,760 + 2,530 + 380 | 12,670.00 |
 
 **Los dos pagos del checkout** (split 1:1, ver arquitectura):
 
-| Pago | Monto | Beneficiario | Comisión retenida por ComercIA |
+| Pago | Monto | Beneficiario | Retenido por ComercIA |
 | --- | ---: | --- | ---: |
-| `PRODUCTO` | 11,562.90 | Cooperativa (10,237.13) | 1,325.77 |
-| `FLETE` | 1,694.84 | Transportista (1,694.84) | 0 |
+| `PRODUCTO` | 10,140.00 | Cooperativa (9,760.00) | 380.00 |
+| `FLETE` | 2,530.00 | Transportista (2,530.00) | 0 |
 
 Las retenciones de ISR e IVA se calculan sobre la parte de cada beneficiario con la regla `FISCAL` vigente y se restan en `liquidacion.neto_centavos`; las tasas están pendientes de validar con un contador.
 
@@ -452,19 +451,19 @@ Las retenciones de ISR e IVA se calculan sobre la parte de cada beneficiario con
 
 - El piso se calcula sobre el **pergamino usado**: 1.5 × 60 × 125 = 11,250 MXN, es decir, 112.50 MXN por kg tostado. Con los 100 kg finales daría 9,000 y la cooperativa absorbería la merma.
 - La cafetería paga hasta 180 MXN/kg (b = 18,000), t = 2,000 y q = 1,200.
-- Viabilidad: 0.90 × 18,000 = 16,200 ≥ 11,250 + 2,000 + 1,200 = 14,450. Sí. S = 1,750 / 0.97 = 1,804.12 MXN.
+- Viabilidad: 18,000 ≥ 11,250 + 2,000 + 1,200 = 14,450. Sí. S = 3,550 MXN.
 
 | Actor | Cálculo | MXN |
 | --- | --- | ---: |
-| Cafetería paga | 18,000 − 541.23 | 17,458.77 |
-| Cooperativa recibe | 11,250 + 2,000 + 902.08 | 14,152.08 |
-| Transportista recibe | 1,200 + 360.82 | 1,560.82 |
-| ComercIA retiene | 10% de 17,458.77 | 1,745.87 |
-| Comprobación | 14,152.08 + 1,560.82 + 1,745.87 | 17,458.77 |
+| Cafetería paga | 18,000 − 1,242.50 | 16,757.50 |
+| Cooperativa recibe | 11,250 + 2,000 + 710 | 13,960.00 |
+| Transportista recibe | 1,200 + 1,242.50 | 2,442.50 |
+| ComercIA retiene | 10% de 3,550 | 355.00 |
+| Comprobación | 13,960 + 2,442.50 + 355 | 16,757.50 |
 
-Después de cubrir el proceso, a la cooperativa le quedan 12,152.08 MXN: 97.22 por kg de pergamino, 1.6 veces lo que paga el intermediario. Son los mismos dos pagos de siempre, producto y flete; no hay uno para quien tuesta.
+Después de cubrir el proceso, a la cooperativa le quedan 11,960 MXN: 95.68 por kg de pergamino, 1.6 veces lo que paga el intermediario. Son los mismos dos pagos de siempre, producto y flete; no hay uno para quien tuesta.
 
-**Cuando otro procesa o empaca.** Son operaciones encadenadas, cada una con su asignación y sus pagos. La comisión se cobra solo sobre lo que aumentó el precio desde la compra anterior (entrada 0045):
+**Cuando otro procesa o empaca.** Son operaciones encadenadas, cada una con su asignación y sus pagos. Cada una reparte solo su propio excedente (entrada 0054):
 
 | Operación | Vende | Compra | Lote que se vende |
 | --- | --- | --- | --- |
@@ -474,7 +473,7 @@ Después de cubrir el proceso, a la cooperativa le quedan 12,152.08 MXN: 97.22 p
 
 Al entregarse una operación, el comprador que va a procesar o empacar recibe un `lote` propio con `venta_origen_id` apuntando a esa venta. Su `transformacion` usa ese lote como entrada y produce el que pone a la venta. Siguiendo `venta_origen_id` y `lote_entrada_id` hacia atrás se llega siempre a la finca.
 
-De ahí sale también `costo_previo_centavos`: lo que el vendedor pagó en total por ese café, flete incluido, en la proporción que usa en esta venta. Ejemplo ilustrativo con 10%: si las tres ventas son de 10,000, 15,000 y 20,000 MXN, las comisiones son 1,000, 500 y 500. Suman 2,000, el 10% del precio final.
+Lo que un procesador o una empacadora pagó antes por el café ya está dentro del piso que declara, así que no hace falta guardar un costo previo para calcular la parte de ComercIA.
 
 ## Índices y restricciones principales
 
@@ -542,5 +541,5 @@ Reglas: `V<NNN>__<descripcion>.sql` en orden y sin huecos; nunca se edita una mi
 - [ ] Definir con Octavio el formato de `motor.corrida_motor.problema` y `solucion` cuando se fusione la frontera con el contrato de corridas.
 - [x] Plazos, cancelación y disputas: `docs/maquina-de-estados.md` (entradas 0048 y 0049).
 - [ ] Tablas de rutas y paradas cuando se conceptualice el paso 6 (consolidación y ruteo).
-- [ ] Porcentajes de reparto del excedente y tasas de comisión del piloto.
+- [x] Reparto del excedente del piloto: 35/20/35/10 (entrada 0054).
 - [ ] Tasas de retención validadas con un contador.

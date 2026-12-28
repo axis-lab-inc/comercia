@@ -1,0 +1,31 @@
+{
+  "cantidad_kg": 100,
+  "compradores": {
+    "C1": 1400000,
+    "C2": 1300000
+  },
+  "fletes": {
+    "T1": {
+      "V1": 120000,
+      "V2": 150000,
+      "V3": 100000
+    },
+    "T2": {
+      "V1": 160000,
+      "V2": 110000,
+      "V3": 130000
+    }
+  },
+  "reparto_pb": {
+    "comprador": 3500,
+    "plataforma": 1000,
+    "transportista": 3500,
+    "vendedor": 2000
+  },
+  "vendedores": {
+    "V1": 900000,
+    "V2": 960000,
+    "V3": 1180000
+  },
+  "version": "ronda-ejemplo/v2"
+}

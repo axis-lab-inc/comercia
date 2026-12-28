@@ -1,6 +1,6 @@
 # ComercIA: análisis crítico del concepto
 
-> Borrador vivo del whitepaper. Última actualización: 2026-12-10 · Autor: Fozz.
+> Borrador vivo del whitepaper. Última actualización: 2026-12-26 · Autor: Fozz.
 > Historial de cambios y contexto de cada actualización en [`docs/context/`](context/README.md).
 
 ## Resumen
@@ -51,7 +51,7 @@ Con esa definición, los que ganan son cuatro:
 | Productor | Vende directo, sin la cadena de reventas | Recibe más de lo que le paga hoy el intermediario local, aunque venda más barato que el precio final de tienda |
 | Consumidor final | Producto directo a mejor precio y con origen conocido | Paga menos que en el canal tradicional por igual calidad |
 | Transportista | Rutas gestionadas y optimizadas, menos kilómetros vacíos | Su ingreso por kilómetro sube frente a sus viajes actuales |
-| ComercIA | Una comisión por hacer la conexión | La comisión sale del ahorro, no del bolsillo de los otros tres |
+| ComercIA | Una comisión por hacer la conexión | La comisión es una parte del ahorro (10%), no un cargo sobre el precio |
 
 Un matiz sobre "el productor que venderá a menor precio": vender más barato que el precio de tienda está bien, pero el productor debe cobrar **más** que lo que le paga hoy el intermediario. Si no, no tiene motivo para cambiar. El hueco entre ambos precios es justo el margen que hoy se queda la cadena y que ComercIA redistribuye.
 
@@ -104,7 +104,7 @@ donde C incluye precio al productor, flete, mermas y tiempo. C_base es el dato m
 
 | Regla | Cómo funciona | Ventaja | Problema |
 | --- | --- | --- | --- |
-| Porcentajes fijos | Ej. 40% productor, 30% comprador, 20% transportista, 10% ComercIA | Fácil de explicar y auditar | No refleja quién aportó más al ahorro |
+| Porcentajes fijos | **Regla del piloto:** 35% comprador, 20% productor, 35% transportista, 10% ComercIA (entrada 0054) | Fácil de explicar y auditar | No refleja quién aportó más al ahorro |
 | Proporcional al costo evitado | Cada parte recibe según cuánto de su costo propio redujo la red | Intuitiva y razonablemente justa | Se puede manipular inflando el costo base declarado |
 | Valor de Shapley | Cada parte recibe su contribución marginal promedio a todas las coaliciones posibles | Es el estándar académico de justicia en logística colaborativa | Costoso de calcular con muchos actores; se aproxima por muestreo |
 
@@ -116,7 +116,9 @@ El valor de Shapley se usa mucho en la literatura de cooperación horizontal ent
 - **Explicación en cada pago:** "ganaste X porque tu lote completó una ruta que ya iba a la ciudad".
 - **Reglas versionadas y públicas:** si cambia la fórmula, todos lo saben antes.
 
-Mi recomendación: el piloto arranca con porcentajes fijos y precio piso, y calcula Shapley en paralelo solo para el análisis.
+El piloto arranca con porcentajes fijos y precio piso, y calcula Shapley en paralelo solo para el análisis.
+
+**Por qué 35% para el transportista.** Sin transportistas dispuestos, la mercancía no se mueve, y con productos frescos se echaría a perder. Por eso recibe, además de su cotización completa, la misma parte del ahorro que el comprador. El productor recibe un porcentaje menor, pero sobre un piso que ya es al menos 1.5 veces lo que le paga el intermediario. El piloto debe medir si ese reparto le conviene de verdad al productor.
 
 ## Mercado B2B y máquina de estados
 
@@ -128,37 +130,30 @@ En una combinación elemental participan un comprador j, un vendedor i y un tran
 - a_i: precio piso del grano. Cuando vende el productor, por la condición de entrada de «Comisión de ComercIA», a_i ≥ 1.5 · p_i^int, donde p_i^int es lo que le pagaría el intermediario local por la misma cantidad. Si el café se vende procesado, la cantidad que cuenta es la de pergamino que se usó, no la que queda después de la merma. Si el productor declara un piso mayor, se usa el suyo. Cuando vende un procesador o una empacadora, a_i es el piso que declara: la regla de 1.5 veces ya protegió al productor en la operación en que vendió el grano.
 - q_k: cotización del transportista, que es también su remuneración mínima.
 - t_i: costo de procesar el café (tostado, molido, empaque), que recupera el propio vendedor. No es un pago a un tercero. Vale 0 si se vende sin procesar.
-- τ_j: tasa de comisión de ComercIA (hipótesis de 10% a 15%), más baja para cafeterías que para consumidor final. Se cobra sobre P_j, lo que el comprador paga de verdad (no sobre su máximo b_j), y se retiene al repartir el pago.
 
-La combinación es económicamente viable cuando, aun pagando el comprador su máximo, lo que queda después de la comisión cubre los pisos de todos:
+La combinación es económicamente viable cuando el máximo del comprador cubre los mínimos de todos:
 
 ```math
-(1-\tau_j)\, b_j \ge a_i + t_i + q_k
+b_j \ge a_i + t_i + q_k
 ```
 
-además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. El excedente S se reparte con las fracciones β_p (vendedor), β_c (comprador) y β_t (transportista), que suman 1. La parte del comprador es un descuento sobre su máximo, así que paga:
+además de cumplir calidad, cantidad, capacidad, ubicación y ventanas de tiempo. El excedente es lo que sobra:
+
+```math
+S_{ijk} = b_j - (a_i + t_i + q_k)
+```
+
+S se reparte entre los cuatro con fracciones que suman 1: β_c = 0.35 (comprador), β_p = 0.20 (vendedor), β_t = 0.35 (transportista) y β_m = 0.10 (ComercIA). La parte del comprador es un descuento sobre su máximo, así que paga:
 
 ```math
 P_j = b_j - \beta_c\, S_{ijk}
 ```
 
-Como la comisión es τ_j · P_j, y P_j depende de S, el excedente que cuadra la cuenta es:
+El vendedor recibe a_i + t_i + β_p · S; el transportista, q_k + β_t · S, y ComercIA, β_m · S. La suma es exactamente P_j. ComercIA no cobra nada más: **no hay una comisión sobre el precio** (entrada 0054, que sustituye la fórmula de las entradas 0017, 0038 y 0045). En centavos se redondean hacia abajo el descuento, la parte del transportista y la de ComercIA, y el vendedor recibe el resto, para que la cuenta siempre cierre.
 
-```math
-S_{ijk} = \frac{(1-\tau_j)\, b_j - (a_i + t_i + q_k)}{1 - \tau_j\, \beta_c}
-```
+La regla es la misma si el vendedor compró antes ese café en ComercIA (un procesador o una empacadora): lo que pagó ya está dentro del piso a_i que declara, así que solo se reparte el ahorro nuevo de esa venta. Si no se cumple la condición de viabilidad, la operación no se hace por ComercIA.
 
-Cuando el vendedor compró antes ese café en ComercIA (un procesador o una empacadora), la comisión se cobra solo sobre lo que aumentó el precio: τ_j · (P_j − c_i), donde c_i es lo que él pagó en total por ese café, flete incluido, en la proporción que usa en esta venta. Para un productor c_i = 0 y todo queda como arriba. En general se suma τ_j · c_i al lado izquierdo de la condición de viabilidad y al numerador de S:
-
-```math
-S_{ijk} = \frac{(1-\tau_j)\, b_j + \tau_j\, c_i - (a_i + t_i + q_k)}{1 - \tau_j\, \beta_c}
-```
-
-Si el precio no aumentó, la comisión es cero, nunca negativa. El motivo está en *Cuánto cobra ComercIA*.
-
-Con eso, lo que paga el comprador es exactamente la suma de lo que reciben los demás: P_j = a_i + t_i + q_k + (β_p + β_t) · S + la comisión. El signo de S es el de la condición de viabilidad. En centavos se redondean hacia abajo el descuento, la comisión y la parte del transportista, y el vendedor recibe el resto, para que la cuenta siempre cierre.
-
-La parte de ComercIA ya está en la comisión, así que S se reparte solo entre vendedor, comprador y transportista con la regla de «Ganancias dinámicas y reparto justo»: porcentajes fijos en el piloto, con Shapley calculado en paralelo para el análisis. Si no se cumple la condición de viabilidad, se baja la comisión en esa ruta o la operación no se hace por ComercIA.
+Estos porcentajes dicen cómo se reparte el excedente **después** de elegir una combinación. No son los pesos con que el motor la elige: el clearing busca el mayor excedente total.
 
 La combinación elemental es una simplificación: con consolidación de cargas (paso 6 del flujo), una ruta lleva lotes de varios productores a varios compradores, y el clearing elige conjuntos de combinaciones que comparten capacidad. Esa generalización se diseña en el issue #10.
 
@@ -335,7 +330,7 @@ La regla es una: **cada etapa la hace quien es dueño del café en ese momento, 
 
 **La merma no la absorbe el productor sin verlo.** El café pierde peso al procesarse. Por eso el piso de un café procesado por el productor se calcula sobre el pergamino que se usó. Ejemplo ilustrativo: si 100 kg tostados salieron de 125 kg de pergamino y el intermediario paga 60 pesos por kg, el piso es 1.5 × 60 × 125 = 11,250 pesos (112.50 por kg tostado), y no 9,000. A eso se suma el costo de procesar.
 
-**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. El productor no recibe parte de las ventas posteriores: al aceptar el pago por su grano, esa venta queda cerrada (entrada 0044). Su protección es el piso de esa primera venta. Además, cada operación lleva su propio flete, así que una cadena más larga deja menos margen para repartir. La comisión no se acumula: se cobra solo sobre lo que aumentó el precio. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
+**Consecuencia para el productor:** cuando otro compra el grano, el valor que agregan el proceso y el empaque se queda con quien los hace. El productor no recibe parte de las ventas posteriores: al aceptar el pago por su grano, esa venta queda cerrada (entrada 0044). Su protección es el piso de esa primera venta. Además, cada operación lleva su propio flete, así que una cadena más larga deja menos margen para repartir. ComercIA recibe el 10% del ahorro de cada venta, no un porcentaje del precio. Al productor le conviene más procesar y vender por su cuenta, y por eso el piloto empieza con organizaciones que ya lo hacen (ver *Cómo conseguir los primeros productores*).
 
 **De qué café responde ComercIA.** ComercIA coordina las ventas, los pagos y el transporte de todas las etapas que ocurren dentro de la red; el trabajo lo hace cada dueño del café. Responde por lo que se vende dentro, y no le toca investigar lo que pasó antes. Lo que no puede hacer es prometer lo que no sabe: si un procesador trae grano comprado fuera, no se puede afirmar de qué finca viene ni que al productor se le pagó bien. Por eso:
 
@@ -346,23 +341,15 @@ Este modelo parte del conocimiento de Fozz sobre el proceso. Una búsqueda breve
 
 ### Cuánto cobra ComercIA
 
-**Propuesta de comisión (hipótesis a validar, no un dato):**
+**ComercIA recibe el 10% del ahorro que genera cada venta** (decidido por Fozz, entrada 0054). Se retiene al repartir el pago. Sustituye la hipótesis anterior de cobrar de 10% a 15% del precio de venta.
 
-- **10% a 15% del precio de venta**, entendido como lo que el comprador paga de verdad, y retenido al repartir el pago. Sobre el ejemplo de 170 pesos por kg, ComercIA recibiría de 17 a 25 pesos por kg.
-- **Si el mismo café se vende varias veces, la comisión se cobra solo sobre lo que aumentó el precio** (entrada 0045). Así ComercIA gana lo mismo con una venta que con tres, y no se convierte en otra cadena de márgenes. Ejemplo ilustrativo con 10%:
+- **Si no hay excedente, no se cobra.** El excedente es lo que sobra entre el máximo del comprador y los mínimos del vendedor y del transportista.
+- **Es menos dinero por venta.** En el ejemplo de la base de datos, la cafetería paga 12,670 MXN y ComercIA recibe 380, cerca del 3%. Con la hipótesis anterior recibía 1,326. Hay que comprobar que alcance para operar, empezando por lo que cobre el proveedor de pagos.
+- **Si el mismo café se vende varias veces,** cada venta reparte solo su propio ahorro, así que no se cobra dos veces por lo mismo.
+- **Condición de entrada:** que el productor reciba al menos 1.5 veces lo que le pagaría el intermediario local por la misma cantidad de café. Si no se cumple, no se vende por ComercIA.
+- **El mismo porcentaje para todos los compradores** en el piloto. La regla está versionada, así que puede cambiar para cafeterías o consumidores si los datos lo muestran.
 
-  | Venta | Precio | Si se cobrara sobre toda la venta | Lo que se cobra |
-  | --- | ---: | ---: | ---: |
-  | Productor a procesador | 10,000 | 1,000 | 1,000 |
-  | Procesador a empacadora | 15,000 | 1,500 | 500 |
-  | Empacadora a cafetería | 20,000 | 2,000 | 500 |
-  | **Total** | | **4,500 (22.5% del precio final)** | **2,000 (10% del precio final)** |
-
-  El total es exactamente la tasa por el último precio cuando la tasa es la misma en todas las ventas.
-- **Condición de entrada:** que el productor reciba al menos 1.5 veces lo que le pagaría el intermediario local por la misma cantidad de café. Si con la comisión no se cumple, se baja la comisión en esa ruta o no se vende por ComercIA.
-- **Comisión más baja para cafeterías** (pedidos grandes, menos costo por pedido) y más alta para consumidor final (paquetes chicos).
-
-Partir del margen de los intermediarios es lo correcto, y es justamente lo que mide la línea base del piloto: registrar durante 4 a 8 semanas cuánto recibe el productor, cuánto paga el comprador y quién se queda la diferencia. Con ese dato la comisión se recalibra.
+Partir del margen de los intermediarios es lo correcto, y es justamente lo que mide la línea base del piloto: registrar durante 4 a 8 semanas cuánto recibe el productor, cuánto paga el comprador y quién se queda la diferencia. Con ese dato el reparto se recalibra.
 
 ## Cómo conseguir los primeros productores
 
@@ -384,10 +371,10 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [x] Región tentativa: Veracruz y Chiapas.
 - [x] Compradores: consumidores finales y cafeterías.
 - [x] Medios de pago: digitales (tarjeta, PayPal, transferencia), sin efectivo; comisión retenida al repartir el pago.
-- [x] Comisión: hipótesis de 10% a 15%, a recalibrar con el margen real de los intermediarios que mida el piloto.
+- [x] Comisión: 10% del ahorro de cada venta, sin comisión sobre el precio (entrada 0054; sustituye la hipótesis de 10% a 15% del precio).
 - [x] El café lo procesa su dueño; si cambia de manos, hay otra operación. No hay un actor que solo tueste, y la empacadora compra el café antes de empacarlo (entrada 0041).
 - [x] El productor que vende su grano no participa en las ventas posteriores de ese café (entrada 0044).
-- [x] En ventas encadenadas, la comisión se cobra solo sobre lo que aumentó el precio (entrada 0045).
+- [x] En ventas encadenadas, cada venta reparte solo su propio ahorro (entrada 0054; sustituye la regla de la 0045).
 - [x] En el piloto solo entra café vendido por quien lo produjo (entrada 0045).
 - [ ] Preguntar a las primeras cooperativas quién procesa y quién empaca su café, cuánto cuesta y cuánta merma tiene.
 - [ ] Contactar a 2 o 3 organizaciones de productores que ya tuesten y vendan directo.
@@ -395,6 +382,6 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [ ] ¿El whitepaper es para inversionistas, para una convocatoria pública o académica, o para validar la idea?
 - [ ] Validar con un contador las retenciones de ISR e IVA para café y transporte.
 - [x] Negociación: puja combinatoria restringida para compradores de volumen; el consumidor final compra a precio publicado (hipótesis, entradas 0016 y 0017).
-- [x] La comisión se calcula sobre lo que el comprador paga, no sobre su precio máximo (entrada 0038).
 - [ ] ¿Qué mecanismo de clearing inicial (pujas selladas por ronda, regla de pago, desempates)? Se decide con simulaciones, issue #10.
-- [ ] ¿Qué porcentajes fijos reparten el excedente S entre vendedor, comprador y transportista en el piloto?
+- [x] Reparto del excedente en el piloto: 35% comprador, 20% productor, 35% transportista, 10% ComercIA (entrada 0054).
+- [ ] ¿Alcanza el 10% del ahorro para operar, incluido lo que cobre el proveedor de pagos? ¿Quién paga ese cobro?

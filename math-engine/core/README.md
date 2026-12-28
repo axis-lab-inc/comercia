@@ -7,4 +7,4 @@ Implementaciones del motor, una por lenguaje, que resuelven los mismos problemas
 
 Problemas del MVP: asignación y ruteo con ventanas de tiempo (CVRPTW). Ver `docs/math-context/README.md`.
 
-Todavía no hay código.
+Solo hay código en `python/`: un mock de la puja con datos inventados. El motor definitivo todavía no existe.
