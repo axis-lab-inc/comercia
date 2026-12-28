@@ -5,9 +5,9 @@ import random
 import unittest
 from pathlib import Path
 
-from puja.comparacion import comparar, medir, muestras
+from puja.comparacion import comparar, con_tope, declarar, medir, muestras
 from puja.motor import RondaInvalida, elegir, huella, repartir, resolver
-from puja.reglas import REGLAS, corte, orden
+from puja.reglas import REGLAS, REGLAS_VENDEDOR, corte, corte_doble, orden, referencia
 from puja.simulacion import ESCENARIOS, REPARTO, ronda_al_azar, simular
 
 EJEMPLO = json.loads((Path(__file__).parent.parent / "puja/ejemplos/ronda.json").read_text(encoding="utf-8"))
@@ -282,6 +282,69 @@ class ReglasDePrecio(unittest.TestCase):
     def test_comparar_es_reproducible(self):
         a = comparar(5, reglas=("actual", "corte+5%"), procesos=1)
         self.assertEqual(a, comparar(5, reglas=("actual", "corte+5%"), procesos=2))
+
+
+class PisosInflados(unittest.TestCase):
+    """Remedios para que al vendedor no le convenga inflar su piso (entrada 0058)."""
+
+    SIN_VENTAJA = ("corte doble", "ref. 10,000")
+
+    def rondas(self, cuantas):
+        for escenario in ESCENARIOS:
+            yield from muestras(escenario, cuantas, 58)
+
+    def test_ni_comprador_ni_vendedor_ganan_al_mentir(self):
+        azar = random.Random(58)
+        for real in self.rondas(20):
+            for nombre in self.SIN_VENTAJA:
+                regla = REGLAS_VENDEDOR[nombre]
+                honesta = regla(real)
+                for lado, actor in [("compradores", c) for c in real["compradores"]] + [("vendedores", v) for v in real["vendedores"]]:
+                    def gana(ventas):
+                        if lado == "compradores":
+                            return sum(real[lado][actor] - v.paga_comprador for v in ventas if v.comprador == actor)
+                        return sum(v.recibe_vendedor - real[lado][actor] for v in ventas if v.vendedor == actor)
+
+                    for _ in range(3):
+                        falsa = {**real, lado: {**real[lado], actor: real[lado][actor] * azar.randint(75, 130) // 100}}
+                        self.assertLessEqual(gana(regla(falsa)), gana(honesta))
+
+    def test_limites_y_cuentas(self):
+        for real in self.rondas(30):
+            for nombre in self.SIN_VENTAJA:
+                for v in REGLAS_VENDEDOR[nombre](real):
+                    self.assertEqual(v.paga_comprador, v.recibe_vendedor + v.recibe_transportista + v.recibe_comercia)
+                    self.assertLessEqual(v.paga_comprador, real["compradores"][v.comprador])
+                    self.assertGreaterEqual(v.recibe_vendedor, real["vendedores"][v.vendedor])
+                    self.assertGreaterEqual(v.recibe_transportista, real["fletes"][v.transportista][v.vendedor])
+
+    def test_en_corte_doble_comercia_puede_poner_dinero(self):
+        ronda = {"compradores": {"C1": 20_000}, "vendedores": {"V1": 9_000}, "fletes": {"T1": {"V1": 1_000}}, "reparto_pb": REPARTO}
+        (v,) = corte_doble(ronda)
+        # Sin competencia, el comprador paga 10,000 y el vendedor recibe 19,000.
+        self.assertEqual((v.paga_comprador, v.recibe_vendedor, v.recibe_transportista, v.recibe_comercia), (10_000, 19_000, 1_000, -10_000))
+
+    def test_un_nombre_repetido_es_la_misma_regla(self):
+        for nombre in REGLAS.keys() & REGLAS_VENDEDOR.keys():
+            self.assertIs(REGLAS[nombre], REGLAS_VENDEDOR[nombre])
+
+    def test_referencia_deja_fuera_al_piso_mayor(self):
+        ronda = {"compradores": {"C1": 20_000}, "vendedores": {"V1": 9_000}, "fletes": {"T1": {"V1": 1_000}}, "reparto_pb": REPARTO}
+        self.assertEqual(referencia(ronda, 8_999), [])
+        self.assertEqual(referencia(ronda, 9_500)[0].paga_comprador, 10_500)
+
+    def test_tope(self):
+        real = {
+            "compradores": {"C1": 20_000},
+            "vendedores": {"V1": 9_000, "V2": 9_000},
+            "fletes": {"T1": {"V1": 1_000, "V2": 1_000}},
+            "reparto_pb": REPARTO,
+            "referencias": {"V1": 9_000, "V2": 8_000},
+        }
+        limitada = con_tope(real, declarar(real, v1=30), 10)
+        # V1 quería 11,700 y baja a 9,900. V2 no cabe en 8,800 y queda fuera.
+        self.assertEqual((limitada["vendedores"], limitada["fletes"]), ({"V1": 9_900}, {"T1": {"V1": 1_000}}))
+        self.assertEqual(con_tope(real, declarar(real), 10)["vendedores"], {"V1": 9_000})
 
 
 class Simulacion(unittest.TestCase):

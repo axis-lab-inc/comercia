@@ -6,7 +6,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from .comparacion import comparar
+from .comparacion import GRUPOS, comparar
 from .motor import huella, resolver
 from .simulacion import ESCENARIOS, REPARTOS, simular
 
@@ -47,9 +47,11 @@ def mostrar_simulacion(rondas, semilla, nombre):
                 )
 
 
-def mostrar_comparacion(rondas, semilla):
+def mostrar_comparacion(rondas, semilla, grupo, error):
     print(f"Datos inventados · {rondas} rondas por escenario · semilla {semilla} · reparto 35/20/35/10")
-    filas = comparar(rondas, (semilla,))
+    if grupo == "vendedores":
+        print(f"Margen mínimo de 5% en todas menos la actual · referencia del piso con error de ±{error}%")
+    filas = comparar(rondas, (semilla,), tuple(GRUPOS[grupo]), error=error)
     print("\n1. Un solo actor se aleja de su monto real y los demás no: cambio que más le conviene y cuánto gana")
     for escenario in ESCENARIOS:
         print(f"\n{escenario:<14}{'Comprador baja':>16}{'Vendedor sube':>16}{'Transporte sube':>17}")
@@ -100,12 +102,14 @@ def main():
     k = ordenes.add_parser("comparar", help="compara reglas de precio sobre las mismas rondas")
     k.add_argument("--rondas", type=int, default=1000)
     k.add_argument("--semilla", type=int, default=42)
+    k.add_argument("--grupo", choices=GRUPOS, default="precio", help="reglas de precio o remedios contra pisos inflados")
+    k.add_argument("--error", type=int, default=10, help="error de la referencia del piso, en por ciento")
     args = parser.parse_args()
     try:
         if args.orden == "resolver":
             mostrar_ronda(args.archivo, args.json)
         elif args.orden == "comparar":
-            mostrar_comparacion(args.rondas, args.semilla)
+            mostrar_comparacion(args.rondas, args.semilla, args.grupo, args.error)
         else:
             mostrar_simulacion(args.rondas, args.semilla, args.reparto)
     except (OSError, ValueError) as error:
