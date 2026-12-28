@@ -245,9 +245,11 @@ El whitepaper vale si contrasta **la cadena actual contra la red ComercIA con da
 4. H4: el comprador paga igual o menos con igual o mejor calidad.
 5. H5: la regla de reparto simple se aproxima al valor de Shapley dentro de un margen aceptable.
 
-**Métricas:** precio al productor, precio al comprador, costo de flete por kilo y por kilómetro, ocupación del vehículo, merma, tiempo de entrega y retención de participantes.
+**Métricas:** precio al productor, precio al comprador, costo de flete por kilo y por kilómetro, ocupación del vehículo, merma, tiempo de entrega, retención de participantes y error de la referencia del piso (abajo).
 
 **Diseño:** línea base de 4 a 8 semanas registrando la cadena actual en la región elegida; luego operación con ComercIA el mismo periodo; además, una simulación que corra el optimizador sobre los datos de la línea base para estimar el ahorro máximo teórico.
+
+**Error de la referencia del piso.** La referencia es 1.5 veces lo que paga el intermediario local. Durante la línea base se compara con el precio mínimo que cada productor dice que aceptaría, por zona, calidad y fecha. De ese error depende si conviene poner un tope a los pisos declarados en la puja; hasta medirlo no hay tope automático (entradas 0058 y 0059).
 
 **Estructura sugerida del documento final:**
 
@@ -384,4 +386,5 @@ Sin contactos en la zona, el camino más corto es **entrar por organizaciones qu
 - [x] Negociación: puja combinatoria restringida para compradores de volumen; el consumidor final compra a precio publicado (hipótesis, entradas 0016 y 0017).
 - [ ] ¿Qué mecanismo de clearing inicial (pujas selladas por ronda, regla de pago, desempates)? Se decide con simulaciones, issue #10.
 - [x] Reparto del excedente en el piloto: 35% comprador, 20% productor, 35% transportista, 10% ComercIA (entrada 0054).
+- [x] Pisos inflados: medir primero el error de la referencia en el piloto; sin tope automático hasta entonces (entrada 0059).
 - [ ] ¿Alcanza el 10% del ahorro para operar, incluido lo que cobre el proveedor de pagos? ¿Quién paga ese cobro?

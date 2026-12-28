@@ -268,7 +268,7 @@ SHA-256 de esa línea en UTF-8: `f2071f5dd75ed1644abba90ef7eb7ab735ba181c79cfdae
 
 **Regla recomendada, pendiente de decisión (entrada 0057): precio de corte con margen de 5%.** El comprador paga el máximo más bajo con el que habría ganado, que depende de los demás y no de lo que él declaró; nunca menos que piso + flete + 5%. Lo que paga sobre piso + flete se divide entre vendedor, transportista y ComercIA en proporción 20/35/10. Así, declarar menos no le conviene. No corrige que un vendedor infle su piso, y cambia el 35% del comprador que fijó la 0054. Mientras no se decida, sigue vigente el reparto 35/20/35/10.
 
-**Pisos inflados (entrada 0058).** Un tope al piso, según una referencia externa, ayuda con claridad solo si esa referencia tiene un error de 5% o menos. Con 20% deja fuera a demasiados vendedores honestos. Propuesta: medir primero ese error con la línea base del piloto y no aplicar un tope automático antes.
+**Pisos inflados (entrada 0058).** Un tope al piso, según una referencia externa, ayuda con claridad solo si esa referencia tiene un error de 5% o menos. Con 20% deja fuera a demasiados vendedores honestos. Decidido por Fozz (entrada 0059): primero se mide ese error con la línea base del piloto; antes no se aplica un tope automático.
 
 ## Qué debe cumplirse siempre
 
