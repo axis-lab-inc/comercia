@@ -266,6 +266,8 @@ SHA-256 de esa línea en UTF-8: `f2071f5dd75ed1644abba90ef7eb7ab735ba181c79cfdae
 
 **Un riesgo que hay que simular.** Como el comprador recibe parte del excedente, declarar un máximo más bajo que el real puede salirle más barato. A cambio, arriesga perder la compra. Una primera simulación con datos inventados lo confirma: al comprador le conviene rebajar entre 5% y 10%, y si todos rebajan 10% se cierra cerca de una cuarta parte menos de ventas (entrada 0055, [issue #31](https://github.com/axis-lab-inc/comercia/issues/31)). No se declara definitivo este mecanismo hasta corregirlo.
 
+**Regla recomendada, pendiente de decisión (entrada 0057): precio de corte con margen de 5%.** El comprador paga el máximo más bajo con el que habría ganado, que depende de los demás y no de lo que él declaró; nunca menos que piso + flete + 5%. Lo que paga sobre piso + flete se divide entre vendedor, transportista y ComercIA en proporción 20/35/10. Así, declarar menos no le conviene. No corrige que un vendedor infle su piso, y cambia el 35% del comprador que fijó la 0054. Mientras no se decida, sigue vigente el reparto 35/20/35/10.
+
 ## Qué debe cumplirse siempre
 
 Estas reglas serán las pruebas cuando haya código:
@@ -290,5 +292,5 @@ Las preguntas para el proveedor de pagos, y qué depende de cada una, están en 
 - [ ] Validar con el proveedor el reembolso parcial y cuándo llega el dinero al productor.
 - [ ] Confirmar los plazos y reglas marcados como propuesta.
 - [ ] Decidir qué pasa cuando cancela una de varias cooperativas. El piloto usa una, así que no lo bloquea.
-- [ ] Simular el clearing y el riesgo de manipulación (con Octavio).
+- [ ] Decidir la regla de precio con la comparación de la entrada 0057, y buscar cómo evitar que los vendedores inflen su piso (con Octavio).
 - [ ] Revisar con un abogado las reglas de cancelación y reclamo para consumidores finales, por la protección al consumidor en México.

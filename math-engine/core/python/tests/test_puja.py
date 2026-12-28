@@ -5,7 +5,9 @@ import random
 import unittest
 from pathlib import Path
 
-from puja.motor import RondaInvalida, huella, repartir, resolver
+from puja.comparacion import comparar, medir, muestras
+from puja.motor import RondaInvalida, elegir, huella, repartir, resolver
+from puja.reglas import REGLAS, corte, orden
 from puja.simulacion import ESCENARIOS, REPARTO, ronda_al_azar, simular
 
 EJEMPLO = json.loads((Path(__file__).parent.parent / "puja/ejemplos/ronda.json").read_text(encoding="utf-8"))
@@ -199,6 +201,87 @@ class Desempate(unittest.TestCase):
             esperado = resolver(ronda)
             for _ in range(5):
                 self.assertEqual(resolver(revolver(ronda)), esperado)
+
+
+class ReglasDePrecio(unittest.TestCase):
+    """Alternativas a la regla actual (entrada 0057)."""
+
+    ALTERNATIVAS = [r for r in REGLAS if r != "actual"]
+
+    def rondas(self, cuantas):
+        for escenario in ESCENARIOS:
+            yield from muestras(escenario, cuantas, 57)
+
+    def test_nadie_sale_de_sus_limites_y_la_cuenta_cierra(self):
+        for ronda in self.rondas(40):
+            for regla in self.ALTERNATIVAS:
+                ventas = REGLAS[regla](ronda)
+                for lado in ("comprador", "vendedor", "transportista"):
+                    ids = [getattr(v, lado) for v in ventas]
+                    self.assertEqual(len(ids), len(set(ids)))
+                for v in ventas:
+                    self.assertEqual(v.paga_comprador, v.recibe_vendedor + v.recibe_transportista + v.recibe_comercia)
+                    self.assertLessEqual(v.paga_comprador, ronda["compradores"][v.comprador])
+                    self.assertGreaterEqual(v.recibe_vendedor, ronda["vendedores"][v.vendedor])
+                    self.assertGreaterEqual(v.recibe_transportista, ronda["fletes"][v.transportista][v.vendedor])
+                    self.assertGreaterEqual(v.recibe_comercia, 0)
+
+    def ganancia(self, regla, real, comprador, declarado):
+        ronda = {**real, "compradores": {**real["compradores"], comprador: declarado}}
+        return sum(real["compradores"][comprador] - v.paga_comprador for v in REGLAS[regla](ronda) if v.comprador == comprador)
+
+    def test_a_ningun_comprador_le_conviene_mentir(self):
+        # Ronda por ronda, al centavo: ni declarar menos ni declarar más.
+        azar = random.Random(31)
+        for real in self.rondas(25):
+            for regla in self.ALTERNATIVAS:
+                for c, maximo in real["compradores"].items():
+                    honesto = self.ganancia(regla, real, c, maximo)
+                    for _ in range(4):
+                        self.assertLessEqual(self.ganancia(regla, real, c, maximo * azar.randint(70, 130) // 100), honesto)
+
+    def test_la_regla_actual_si_premia_mentir(self):
+        self.assertTrue(
+            any(self.ganancia("actual", r, "C1", r["compradores"]["C1"] * 9 // 10) > self.ganancia("actual", r, "C1", r["compradores"]["C1"]) for r in self.rondas(10))
+        )
+
+    def test_el_precio_de_corte_es_el_minimo_para_ganar(self):
+        for real in self.rondas(15):
+            for v in corte(real, 500):
+                for declarado, gana in ((v.paga_comprador + 1, True), (v.paga_comprador - 1, False)):
+                    ronda = {**real, "compradores": {**real["compradores"], v.comprador: declarado}}
+                    self.assertEqual(v.comprador in {x.comprador for x in corte(ronda, 500)}, gana)
+
+    def test_corte_sin_margen_elige_lo_mismo_que_la_regla_actual(self):
+        for ronda in self.rondas(20):
+            self.assertEqual([(v.comprador, v.vendedor, v.transportista) for v in corte(ronda)], [o[:3] for o in elegir(ronda)])
+
+    def test_corte_con_un_solo_comprador_paga_costo_mas_margen(self):
+        ronda = {"compradores": {"C1": 20_000}, "vendedores": {"V1": 9_000}, "fletes": {"T1": {"V1": 1_000}}, "reparto_pb": REPARTO}
+        self.assertEqual(corte(ronda)[0].paga_comprador, 10_000)
+        venta = corte(ronda, 650)[0]
+        self.assertEqual((venta.paga_comprador, venta.recibe_vendedor, venta.recibe_transportista, venta.recibe_comercia), (10_650, 9_200, 1_350, 100))
+
+    def test_orden_respeta_la_publicacion(self):
+        ronda = {
+            "compradores": {"C1": 20_000, "C2": 11_000},
+            "vendedores": {"V1": 9_000},
+            "fletes": {"T1": {"V1": 1_000}},
+            "reparto_pb": REPARTO,
+            "publicadas": {"C1": "2026-12-28T11:00:00Z", "C2": "2026-12-28T10:00:00Z"},
+        }
+        (venta,) = orden(ronda, 500)
+        self.assertEqual((venta.comprador, venta.paga_comprador), ("C2", 10_500))
+
+    def test_el_ahorro_se_reparte_completo_si_son_honestos(self):
+        lista = muestras("equilibrado", 30, 57)
+        m = medir("corte", lista)
+        total = sum(m[k] for k in ("compradores", "vendedores", "transportistas", "comercia"))
+        self.assertAlmostEqual(total, sum(o[3] for r in lista for o in elegir(r)) / 30, places=3)
+
+    def test_comparar_es_reproducible(self):
+        a = comparar(5, reglas=("actual", "corte+5%"), procesos=1)
+        self.assertEqual(a, comparar(5, reglas=("actual", "corte+5%"), procesos=2))
 
 
 class Simulacion(unittest.TestCase):

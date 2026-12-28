@@ -1,4 +1,4 @@
-"""Línea de comandos: python3 -m puja resolver RONDA.json | python3 -m puja simular"""
+"""Línea de comandos: python3 -m puja resolver RONDA.json | simular | comparar"""
 
 import argparse
 import json
@@ -6,6 +6,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from .comparacion import comparar
 from .motor import huella, resolver
 from .simulacion import ESCENARIOS, REPARTOS, simular
 
@@ -46,6 +47,41 @@ def mostrar_simulacion(rondas, semilla, nombre):
                 )
 
 
+def mostrar_comparacion(rondas, semilla):
+    print(f"Datos inventados · {rondas} rondas por escenario · semilla {semilla} · reparto 35/20/35/10")
+    filas = comparar(rondas, (semilla,))
+    print("\n1. Un solo actor se aleja de su monto real y los demás no: cambio que más le conviene y cuánto gana")
+    for escenario in ESCENARIOS:
+        print(f"\n{escenario:<14}{'Comprador baja':>16}{'Vendedor sube':>16}{'Transporte sube':>17}")
+        for f in filas:
+            if f["escenario"] == escenario:
+                celdas = [f"{x}% {g:+.0%}" for x, g in (f["comprador"], f["vendedor"], f["transportista"])]
+                print(f"{f['regla']:<14}{celdas[0]:>16}{celdas[1]:>16}{celdas[2]:>17}")
+    for clave, titulo in (
+        ("compradores", "2. Todos los compradores buscan lo mejor para sí; vendedores y transportistas son honestos"),
+        ("todos", "3. Todos buscan lo mejor para sí"),
+    ):
+        print(f"\n{titulo}")
+        print("Cambio: cuánto bajan compradores / suben vendedores / suben transportistas al estabilizarse.")
+        print("Con ~ no se estabiliza: es el promedio del ciclo en que se quedan.")
+        print("Montos: MXN promedio por ronda sobre el monto real. Ahorro: parte del máximo posible.")
+        for escenario in ESCENARIOS:
+            print(
+                f"\n{escenario:<14}{'Cambio %':>10}{'Ventas':>8}{'Ahorro':>8}"
+                f"{'Compran':>10}{'Venden':>10}{'Mueven':>10}{'ComercIA':>10}"
+            )
+            for f in filas:
+                if f["escenario"] != escenario:
+                    continue
+                nivel, m = f[clave]["nivel"], f[clave]["resultado"]
+                cambio = ("" if f[clave]["estable"] else "~") + "/".join(map(str, nivel.values()))
+                partes = [m[k] for k in ("compradores", "vendedores", "transportistas", "comercia")]
+                print(
+                    f"{f['regla']:<14}{cambio:>10}{m['ventas']:>8.2f}"
+                    f"{sum(partes) / f['maximo_posible']:>8.0%}" + "".join(f"{pesos(p):>10}" for p in partes)
+                )
+
+
 def main():
     parser = argparse.ArgumentParser(prog="python3 -m puja", description="Mock de la puja con datos inventados")
     ordenes = parser.add_subparsers(dest="orden", required=True)
@@ -61,10 +97,15 @@ def main():
         default="35/20/35/10",
         help="comprador/productor/transportista/ComercIA",
     )
+    k = ordenes.add_parser("comparar", help="compara reglas de precio sobre las mismas rondas")
+    k.add_argument("--rondas", type=int, default=1000)
+    k.add_argument("--semilla", type=int, default=42)
     args = parser.parse_args()
     try:
         if args.orden == "resolver":
             mostrar_ronda(args.archivo, args.json)
+        elif args.orden == "comparar":
+            mostrar_comparacion(args.rondas, args.semilla)
         else:
             mostrar_simulacion(args.rondas, args.semilla, args.reparto)
     except (OSError, ValueError) as error:

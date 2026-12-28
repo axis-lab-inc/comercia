@@ -110,8 +110,8 @@ def _asignaciones(ronda):
     return avanzar(0, frozenset(), ())
 
 
-def resolver(ronda):
-    """Elige la asignación ganadora y devuelve sus ventas.
+def elegir(ronda):
+    """Devuelve la asignación ganadora: tuplas (comprador, vendedor, transportista, excedente).
 
     Orden: mayor excedente total, más ventas, mayor excedente de la venta menos
     favorecida, operaciones publicadas primero e identificador menor.
@@ -126,15 +126,27 @@ def resolver(ronda):
     def prioridad(asignacion):
         excedentes = [o[3] for o in asignacion]
         return (
-            -sum(excedentes),
             -len(excedentes),
             -min(excedentes, default=0),
             sorted(fechas[o[0]] for o in asignacion) if fechas else [],
             [o[:3] for o in asignacion],
         )
 
+    # Primero solo el excedente total: el desempate se calcula para las que empatan.
+    mejor, empatadas = -1, []
+    for asignacion in _asignaciones(ronda):
+        total = sum([o[3] for o in asignacion])
+        if total > mejor:
+            mejor, empatadas = total, [asignacion]
+        elif total == mejor:
+            empatadas.append(asignacion)
+    return min(empatadas, key=prioridad)
+
+
+def resolver(ronda):
+    """Elige la asignación ganadora, reparte el excedente y devuelve sus ventas."""
     ventas = []
-    for c, v, t, excedente in min(_asignaciones(ronda), key=prioridad):
+    for c, v, t, excedente in elegir(ronda):
         cuenta = repartir(
             ronda["compradores"][c], ronda["vendedores"][v], ronda["fletes"][t][v], ronda["reparto_pb"]
         )
